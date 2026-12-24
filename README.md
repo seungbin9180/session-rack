@@ -1,7 +1,7 @@
 # Session Rack
 
 스튜디오 기타 앰프 시뮬레이터입니다 (VST3 / AU / Standalone, JUCE 8).
-클래식 앰프 8종, 캐비넷 8종, 마이크 2개, 페달, 그래픽 EQ, 스튜디오 랙 이펙트를 한 플러그인에 담았습니다.
+클래식 앰프 8종, 캐비넷 8종, 마이크 2개, 페달 16종, 랙 이펙트 12종, 그래픽 EQ를 한 플러그인에 담았습니다.
 
 ![앰프](docs/amp.jpg)
 ![캐비넷](docs/cab.jpg)
@@ -26,11 +26,47 @@
 
 | 페이지 | 내용 |
 |---|---|
-| PEDALS | 콤프레서, 클린 부스터, 오버드라이브. 풋스위치를 눌러 켜고 끕니다 |
+| PEDALS | 페달 16종 중 최대 6개를 보드에 올립니다. 아래 선반의 그림을 누르면 올라가고, X를 누르면 빠집니다. 페달 몸통을 끌면 순서가 바뀝니다. 풋스위치로 켜고 끕니다 |
 | AMP | 아래 사진을 눌러 앰프 선택. TIGHT(저역 단단함), HARMONICS(배음), DEPTH(저역 무게), SAG(눌림) |
 | CAB | 아래 사진을 눌러 캐비넷 선택. 마이크 A/B를 끌어서 위치와 거리를 바꿉니다. 외부 IR(WAV) 로드 가능 |
 | EQ | 캐비넷 뒤에 걸리는 8밴드 그래픽 EQ(±12 dB). 실시간 스펙트럼을 보면서 조절하고, 아래 버튼으로 자주 쓰는 모양을 바로 부릅니다 |
-| RACK FX | 스테레오 코러스, 듀얼 딜레이, 리버브 |
+| RACK FX | 랙 12종 중 최대 6개를 끼웁니다. 빈 칸을 눌러 추가하고, 오른쪽 버튼으로 위아래 이동과 제거를 합니다. 신호는 위에서 아래로 흐릅니다 |
+
+## 페달과 랙
+
+| 페달 | 종류 |
+|---|---|
+| Sustainer | Compressor |
+| Clean Boost | Booster |
+| Session Drive | Overdrive |
+| Gravel | Distortion |
+| Velvet | Fuzz |
+| IRON CORE | High Gain |
+| Touch Wah | Envelope Filter |
+| Sub Octave | Octaver |
+| Swirl | Phaser |
+| Jet Stream | Flanger |
+| Soul Vibe | Rotary Vibe |
+| Pulse | Tremolo |
+| Blue Tide | Analog Chorus |
+| Dusk | Analog Delay |
+| Drip | Spring Reverb |
+| TONE SHAPER | 3-Band Eq |
+
+| 랙 | 종류 |
+|---|---|
+| SPACE CHORUS | Stereo Dimension Processor |
+| DUAL DELAY 3000 | Stereo Digital Delay |
+| STUDIO VERB | Plate Hall Room |
+| BUS COMPRESSOR | Stereo Levelling |
+| MICRO PITCH | Stereo Detuner |
+| HARMONIZER H2 | Dual Voice Pitch Shifter |
+| PHASE SWEEP 8 | Eight Stage Stereo Phaser |
+| AUTO PAN | Stereo Tremolo |
+| ROTARY 122 | Rotating Speaker |
+| TAPE ECHO 201 | Magnetic Tape Delay |
+| SHIMMER VERB | Octave Reverb |
+| STEREO ENHANCER | Low Air Width |
 
 ## 앰프
 
@@ -71,7 +107,7 @@ cmake --build build --config Release
 `main`에 푸시하면 GitHub Actions가 Windows/macOS 설치 파일을 만들고 검사한 뒤 Releases에 올립니다.
 
 UI 이미지는 전부 `Art/`의 스크립트로 Blender Cycles에서 렌더링한 것입니다.
-순서: `layout.py` → `ink.js` → `render.py`, `scenes.py` → `pack.py`.
+순서: `layout.py` → `ink.js` → `render.py`, `scenes.py` → `pack.py`. 새 장비는 `layout.py`의 목록 끝에 추가하고 소리를 `Source/Fx.h`에 만듭니다.
 
 ## 라이선스와 고지
 

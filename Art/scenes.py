@@ -1,4 +1,4 @@
-"""Large product shots.  python scenes.py amp|cab|pedal|rack <inkdir> <outdir> <samples> [index]"""
+"""Large product shots.  python scenes.py amp|cab|board|pedal|rack <inkdir> <outdir> <samples> [index]"""
 import sys
 from render import *
 import numpy as np
@@ -150,34 +150,35 @@ def cab(i):
         for sx in(-1,1):
             for sy in(-1,1):corner(cx+sx*(w/2-.15),cy+sy*(h/2-.15),.09,co)
     area((cx,cy+1.5,9),(cx,cy,-1),4,170,(1,.95,.88));shoot(s,f'cab{i}.png',*shiftcam(L['scenes']['cab'],1.4,30,2))
-def pedal(_=0):
-    s=reset();floor=Yy(800);world((.4,.45,.55),.2)
-    # looking straight down on a pedalboard
-    box(0,Yy(515),-1.2,15,9,.1,mat('bd',(.02,.021,.023),0,.6,bump=((50,50,50),.6,.02)))
+DEV=lambda r:[d for d in L['devices'] if d['rack']==r]
+def boardlight():
+    world((.4,.45,.55),.2);area((0,7,8),(0,.3,0),10,1250,(1,.96,.9),3);area((-9,2,7),(0,0,0),4,460,(1,.86,.7));area((9,0,7),(0,0,0),4,340,(.72,.84,1))
+def board(_=0):
+    s=reset();boardlight();box(0,Yy(515),-1.2,15,9,.1,mat('bd',(.02,.021,.023),0,.6,bump=((50,50,50),.6,.02)))
     for k in range(5):box(0,Yy(250+k*135),-1.02,15,.95,.24,mat(f'rl{k}',(.045,.047,.05),.85,.38,bump=((.5,90,1),.06,.01)),.03)
-    area((0,7,8),(0,.3,0),10,1250,(1,.96,.9),3);area((-9,2,7),(0,0,0),4,460,(1,.86,.7));area((9,0,7),(0,0,0),4,340,(.72,.84,1))
-    ch=CH();cols=[((.03,.13,.27),.35,.32),((.66,.67,.69),1,.30),((.035,.16,.085),.35,.32)]
-    for i,p in enumerate(L['pedals']):
-        x=X(p[1]);y=Yy(512);m=mat(f'p{i}',*cols[i],coat=.7,bump=((90,90,90),.05,.01) if i!=1 else ((.7,120,1),.08,.01));inked(m,'pedal');box(x,y,-.55,2.86,4.7,1.1,m,.12,6)
-        for sx in(-1,1):
-            for sy in(-1,1):cyl(x+sx*1.24,y+sy*2.16,0,.075,.03,ch,.01,24)
-            cyl(x+sx*1.52,y+.55,-.55,.17,.35,ch,.03,rot=(0,math.pi/2,0));cyl(x+sx*1.78,y+.55,-.55,.14,.5,mat('pj',(.012,)*3,0,.5),.04,rot=(0,math.pi/2,0));cyl(x+sx*5.0,y+.55,-.60,.075,6.4,mat('cb',(.012,)*3,0,.6),0,rot=(0,math.pi/2,0))
-        fy=Yy(654);cyl(x,fy,.02,.42,.05,ch,.015,64);cyl(x,fy,.09,.30,.12,ch,.02,6);cyl(x,fy,.22,.215,.22,ch,.05);cyl(x,Yy(604),.02,.10,.05,ch,.015);cyl(x,Yy(604),.05,.07,.03,mat('l0',(.10,.01,.01),0,.2),.02)
-    shoot(s,'pedal.png',*shiftcam(L['scenes']['pedal'],0,30,1.8))
-def rack(_=0):
-    s=reset();world((.55,.56,.6),.30);cyy=Yy(515)
+    shoot(s,'board.png',*shiftcam(L['scenes']['board'],0,30,1.5))
+def pedal(i):
+    d=DEV(0)[i];s=reset();boardlight();ch=CH();c=d['style'][0];metal=c.endswith('m');rgb=tuple((int(c[k:k+2],16)/255)**2.2 for k in(0,2,4));x,y=0,Yy(512)
+    m=mat('p',rgb,1 if metal else .25,.30 if metal else .32,coat=.7,bump=((.7,120,1),.08,.01) if metal else ((90,90,90),.05,.01));inked(m,'pedal_'+d['key']);box(x,y,-.55,2.86,4.7,1.1,m,.12,6)
+    for sx in(-1,1):
+        for sy in(-1,1):cyl(x+sx*1.24,y+sy*2.16,0,.075,.03,ch,.01,24)
+    fy=Yy(654);cyl(x,fy,.02,.42,.05,ch,.015,64);cyl(x,fy,.09,.30,.12,ch,.02,6);cyl(x,fy,.22,.215,.22,ch,.05);cyl(x,Yy(604),.02,.10,.05,ch,.015);cyl(x,Yy(604),.05,.07,.03,mat('l0',(.10,.01,.01),0,.2),.02)
+    shoot(s,f"pedal_{d['key']}.png",*shiftcam(L['scenes']['pedal'],0,30,2))
+def rack(i):
+    devs=DEV(1);d=devs[i] if i<len(devs) else None;s=reset();world((.55,.56,.6),.30);cyy=Yy(515)
     area((-1.5,cyy+8,6),(0,cyy+.5,0),12,1150,(1,.95,.88),2.5);area((-10,cyy+2,5),(-1,cyy,0),5,480,(1,.84,.66));area((10,cyy-2,5),(1,cyy,0),5,330,(.74,.84,1));area((0,cyy-8,5),(0,cyy-2,0),10,330,(1,.95,.9),2)
-    base=dict(black=((.012,.012,.013),.3,.45),silver=((.62,.63,.65),1,.36),black2=((.016,.017,.020),.55,.38),blue=((.022,.045,.095),.55,.38));chrome=mat('chrome',(.75,.75,.77),1,.22);hole=mat('hole',(.001,)*3,0,1);glass=mat('glass',(.006,.007,.008),0,.06,coat=1);bez=mat('bez',(.012,.012,.013),.6,.35);wd=wood('w',(.20,.095,.04),(.06,.024,.009))
+    base=dict(black=((.012,.012,.013),.3,.45),silver=((.62,.63,.65),1,.36),black2=((.016,.017,.020),.55,.38),blue=((.022,.045,.095),.55,.38),grey=((.10,.11,.125),.7,.4),green=((.018,.075,.055),.5,.4),cream=((.62,.54,.40),.1,.45),brown=((.10,.045,.022),.4,.4),olive=((.085,.095,.055),.4,.45),violet=((.065,.035,.12),.55,.38),blank=((.022,.022,.024),.4,.5))
+    chrome=mat('chrome',(.75,.75,.77),1,.22);hole=mat('hole',(.001,)*3,0,1);glass=mat('glass',(.006,.007,.008),0,.06,coat=1);bez=mat('bez',(.012,.012,.013),.6,.35);wd=wood('w',(.20,.095,.04),(.06,.024,.009))
     box(0,cyy,-1.6,14.4,8,.2,mat('dark',(.004,)*3,0,.8))
     for sx in(-1,1):box(sx*6.86,cyy,-.1,.42,9,1.1,wd,.08)
-    random.seed(4)
-    for id,y,h,t,sub,st in L['units']:
-        m=mat(st,*base[st]);noise(m,m.node_tree.nodes['Principled BSDF'],(.6,140,1),.10,.01);inked(m,'rack');p=box(0,Yy(y+h/2),-.08,13.2,h*S-.04,.16,m,.022)
-        for w in[w for w in L['windows'] if w['unit']==id]:
-            cx,cy=X(w['x']+w['w']/2),Yy(w['y']+w['h']/2);a,b=w['w']*S,w['h']*S;cutwin(cx,cy,a,b,0,p);fr=box(cx,cy,.005,a+.16,b+.16,.07,bez,.025);cutwin(cx,cy,a-.02,b-.02,0,fr);box(cx,cy,-.14,a+.1,b+.1,.04,glass)
-        for sx in(-1,1):
-            for yy in(y+30,y+h-30):
-                px,py=sx*6.38,Yy(yy);cyl(px,py,.01,.135,.03,chrome,.008);cyl(px,py,.055,.098,.09,chrome,.03);r=random.random()*3
-                for k in range(2):o=box(px,py,.101,.115,.02,.02,hole);o.rotation_euler=(0,0,r+k*math.pi/2)
-    shoot(s,'rack.png',*shiftcam(L['scenes']['rack'],0,30,2))
+    random.seed(4+i);st=d['style'][0] if d else 'blank';y=395;h=240;m=mat(st,*base[st]);noise(m,m.node_tree.nodes['Principled BSDF'],(.6,140,1),.10,.01)
+    if d:inked(m,'rack_'+d['key'])
+    p=box(0,Yy(y+h/2),-.08,13.2,h*S-.04,.16,m,.022)
+    if d:
+        wx,wy,ww,wh=L['window'];cx,cy=X(wx+ww/2),Yy(y+wy+wh/2);a,b=ww*S,wh*S;cutwin(cx,cy,a,b,0,p);fr=box(cx,cy,.005,a+.16,b+.16,.07,bez,.025);cutwin(cx,cy,a-.02,b-.02,0,fr);box(cx,cy,-.14,a+.1,b+.1,.04,glass)
+    for sx in(-1,1):
+        for yy in(y+30,y+h-30):
+            px,py=sx*6.38,Yy(yy);cyl(px,py,.01,.135,.03,chrome,.008);cyl(px,py,.055,.098,.09,chrome,.03);r=random.random()*3
+            for k in range(2):o=box(px,py,.101,.115,.02,.02,hole);o.rotation_euler=(0,0,r+k*math.pi/2)
+    shoot(s,f"rack_{d['key'] if d else 'blank'}.png",*shiftcam(L['scenes']['rack'],0,30,2))
 if __name__=='__main__':globals()[what](int(sys.argv[5]) if len(sys.argv)>5 else 0)

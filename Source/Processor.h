@@ -2,7 +2,8 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
 #include <functional>
-#include "Dsp.h"
+#include "Fx.h"
+#include "Layout.h"
 #include "Presets.h"
 
 class RackProcessor final : public juce::AudioProcessor, private juce::Timer {
@@ -52,6 +53,12 @@ public:
     void setTapTempo(double ms);
     static const char* const eqIds[dsp::eqBands];
 
+    // The pedalboard and the rack: ordered lists of devices (1-based index into layout::pedals / layout::racks).
+    static constexpr int chainSlots = 6;
+    std::vector<int> chain(bool rack) const;
+    void setChain(bool rack, const std::vector<int>&);   // not an undo step by itself; wrap it in edit()
+    static juce::String slotId(bool rack, int i) { return (rack ? "rack" : "pedal") + juce::String(i + 1); }
+
     struct Division { const char* name; double beats; };
     static const std::vector<Division>& divisions();
     static int nearestDivision(double ms, double bpm);
@@ -59,6 +66,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     struct Telemetry {
         std::atomic<float> in { 0 }, out { 0 }, gr { 0 }, heat { 0 }, lfo { 0 }, dly { 0 }, rev { 0 };
+        std::array<std::atomic<float>, layout::numRacks + 1> unit {}; // what each rack unit's display follows
         std::atomic<double> bpm { 120 };
         std::array<std::atomic<float>, 8192> ring {}, post {}; std::atomic<int> pos { 0 }, postPos { 0 }; // input, and the signal after the EQ
     } tele;
@@ -94,12 +102,25 @@ private:
     std::vector<float> userIr; void migrate(juce::XmlElement&) const; double userIrRate = 48000; juce::String userIrPath;
 
     double fs = 48000, tapBpm = 120;
-    dsp::Gate gate; dsp::Comp comp; dsp::Drive drive; dsp::Amp amp; dsp::Chorus chorus; dsp::StereoDelay delay; dsp::Reverb reverb;
+    dsp::Gate gate; dsp::Amp amp; dsp::Chorus chorus; dsp::StereoDelay delay; dsp::Reverb reverb;
     dsp::GraphicEq eq; dsp::Biquad lo[2], hi[2]; dsp::OnePole outDcL, outDcR, loFirst;
-    enum S { sIn, sOut, sGate, sComp, sBoost, sBoostG, sDrv, sCab, sEq, sCho, sChoMix, sDly, sDlyMix, sFb, sRev, sTuner, sCount };
+    enum S { sIn, sOut, sGate, sCab, sEq, sChoMix, sDlyMix, sFb, sRev, sTuner, sCount };
+    // Pedals ahead of the first distorting one run at the host rate, the rest inside the oversampled block, so there are two sets.
+    struct PedalSet {
+        double fs = 48000; dsp::Comp comp; dsp::Drive drive; std::array<std::unique_ptr<dsp::PedalFx>, layout::numPedals + 1> fx; std::array<dsp::Smooth, layout::numPedals + 1> on; std::array<bool, layout::numPedals + 1> idle {};
+        void prepare(double); void reset(int);
+    } pedals[2];
+    std::array<std::unique_ptr<dsp::RackFx>, layout::numRacks + 1> units; std::array<dsp::Smooth, layout::numRacks + 1> unitOn; std::array<bool, layout::numRacks + 1> unitIdle {};
+    void resetUnit(int);
+    using Chain = std::array<int, chainSlots>;
+    struct Order { Chain now {}; double duck = 1; int split = 0; } board, rack; // a new order is swapped in behind a very short fade
+    Chain wanted(bool rack) const; void adopt(bool rack, const Chain&);
+    template <typename T> void runPedals(T* x, int n, PedalSet& set, int from, int to, double& gr);
+    struct Knobs { std::array<std::atomic<float>*, 6> knob {}; std::atomic<float>* on = nullptr; std::array<std::atomic<float>*, 2> mode {}; }; std::array<Knobs, layout::numPedals + 1> pedalKnobs; std::array<Knobs, layout::numRacks + 1> unitKnobs;
+    std::atomic<float>* slotRaw[2][chainSlots] {};
     std::array<dsp::Smooth, sCount> sm;
     std::unique_ptr<juce::dsp::Oversampling<float>> os;
     juce::dsp::Convolution conv;
-    juce::AudioBuffer<float> mono, wet;
+    juce::AudioBuffer<float> mono, wet; std::vector<double> hotBuf;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RackProcessor)
 };

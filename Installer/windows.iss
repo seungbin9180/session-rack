@@ -1,7 +1,7 @@
 [Setup]
 AppId={{6B0E8B0C-6E0B-4C52-9C55-5E55104A5C01}
 AppName=Session Rack
-AppVersion=2.1.0
+AppVersion=2.2.0
 AppPublisher=Session Rack
 DefaultDirName={autopf}\Session Rack
 DisableProgramGroupPage=yes

@@ -2,6 +2,11 @@
 #include <utility>
 #include <vector>
 struct FactoryPreset { const char* group; const char* name; std::vector<std::pair<const char*, float>> v; };
+// Adds the device order: numbers are positions in layout::pedals / layout::racks, 1-based.
+inline std::vector<std::pair<const char*, float>> rig(std::vector<int> pedals, std::vector<int> rack, std::vector<std::pair<const char*, float>> v) {
+    static const char* const ids[2][6] = { { "pedal1", "pedal2", "pedal3", "pedal4", "pedal5", "pedal6" }, { "rack1", "rack2", "rack3", "rack4", "rack5", "rack6" } };
+    for (size_t i = 0; i < 6; ++i) { v.push_back({ ids[0][i], i < pedals.size() ? (float) pedals[i] : 0.f }); v.push_back({ ids[1][i], i < rack.size() ? (float) rack[i] : 0.f }); } return v;
+}
 // Values not listed fall back to the parameter default. Knobs are 0-10 like the panel.
 inline const std::vector<FactoryPreset>& factoryPresets() {
     static const std::vector<FactoryPreset> p {
@@ -28,6 +33,19 @@ inline const std::vector<FactoryPreset>& factoryPresets() {
     { "CLASSIC AMPS", "Mark Tight Rhythm", { {"compOn",0},{"bright",0},{"choOn",0},{"dlyOn",0},{"revType",2},{"revDecay",3},{"revMix",1.2f},{"ampModel",5},{"cabType",3},{"micPos",4},{"gain",5},{"bass",3.6f},{"mid",5},{"treble",6.4f},{"tight",7} } },
     { "CLASSIC AMPS", "Rectify Wall", { {"compOn",0},{"bright",0},{"choOn",0},{"dlyOn",0},{"revType",2},{"revDecay",3},{"revMix",1.2f},{"ampModel",6},{"cabType",3},{"micPos",4},{"gain",5.4f},{"bass",5.4f},{"mid",4.6f},{"treble",5.8f},{"tight",7},{"depth",6},{"micBOn",1},{"micBType",3},{"micBLvl",-2} } },
     { "CLASSIC AMPS", "Block 51 Chug", { {"compOn",0},{"bright",0},{"choOn",0},{"dlyOn",0},{"revType",2},{"revDecay",3},{"revMix",1.2f},{"ampModel",7},{"cabType",3},{"micPos",4},{"gain",5},{"bass",5},{"mid",5},{"treble",5.8f},{"tight",7.5f},{"depth",6} } },
+    // --- built around the pedals and rack units that can be swapped in
+    { "PEDALBOARD", "Velvet Fuzz Lead", rig({ 5, 14 }, { 3 }, { {"fzGain",6.5f},{"fzTone",4.2f},{"fzLevel",4.4f},{"peTime",7.6f},{"peMix",3.4f},{"ampModel",2},{"gain",3.6f},{"bass",4.4f},{"mid",6.5f},{"treble",5.4f},{"bright",0},{"cabType",2},{"revType",0},{"revMix",1.8f} }) },
+    { "PEDALBOARD", "Vibe Machine", rig({ 11, 3 }, { 3 }, { {"viRate",4.2f},{"viDepth",7},{"drvOn",1},{"drvDrive",3.4f},{"ampModel",2},{"gain",4.4f},{"bass",4.6f},{"mid",5.8f},{"treble",5.6f},{"bright",0},{"cabType",2},{"revMix",1.8f} }) },
+    { "PEDALBOARD", "Funk Filter", rig({ 1, 7 }, { 3 }, { {"compSustain",5},{"whPos",2.4f},{"whSens",7},{"whRes",5},{"ampModel",0},{"gain",4.4f},{"cabType",5},{"revType",2},{"revMix",1.4f} }) },
+    { "PEDALBOARD", "Surf Drip", rig({ 12, 15 }, {}, { {"trRate",4.6f},{"trDepth",5},{"spDecay",6},{"spMix",5.5f},{"spTone",6},{"ampModel",0},{"gain",4},{"treble",6.4f},{"cabType",0} }) },
+    { "PEDALBOARD", "Gravel Crunch", rig({ 4, 16 }, { 3 }, { {"dsGain",4},{"dsTone",5.4f},{"dsLevel",4.2f},{"sqMid",6.2f},{"sqLow",4.6f},{"ampModel",1},{"gain",3.4f},{"bright",0},{"cabType",1},{"revType",2},{"revMix",1.4f} }) },
+    { "PEDALBOARD", "Iron Core Tight", rig({ 6 }, { 4 }, { {"mtGain",4.6f},{"mtMid",4.2f},{"mtLevel",4},{"ampModel",0},{"gain",2.6f},{"bright",0},{"cabType",3},{"micBOn",1},{"micBType",3},{"micBLvl",-2},{"bcThr",3},{"bcMix",7} }) },
+    { "RACK RIGS", "Shimmer Pad", rig({ 1, 13 }, { 2, 11 }, { {"compSustain",5.5f},{"pcMix",4},{"dlyTimeL",480},{"dlyTimeR",720},{"dlyFb",4.5f},{"dlyMix",3.6f},{"shDecay",7},{"shAmt",6},{"shMix",5.5f},{"gain",3.4f} }) },
+    { "RACK RIGS", "Harmony Lead", rig({ 3 }, { 6, 2, 3 }, { {"hmA",-5},{"hmB",4},{"hmLvA",5},{"hmLvB",5},{"hmMix",4.4f},{"ampModel",5},{"gain",5.2f},{"mid",6},{"bright",0},{"cabType",3},{"dlyTimeL",430},{"dlyTimeR",322},{"dlyMix",2.6f},{"revType",1},{"revMix",2.2f} }) },
+    { "RACK RIGS", "Rotary Soul", rig({ 1 }, { 9, 3 }, { {"compSustain",3.6f},{"roDrive",3.5f},{"roMix",9},{"ampModel",1},{"gain",3.6f},{"bright",0},{"cabType",1},{"revType",0},{"revMix",2 } }) },
+    { "RACK RIGS", "Big 80s Rig", rig({ 1 }, { 4, 5, 1, 2, 3, 12 }, { {"bcThr",3.6f},{"bcGain",1},{"mpDet",4},{"mpMix",4.5f},{"choMix",3},{"dlyTimeL",400},{"dlyTimeR",300},{"dlyMix",2.4f},{"revMix",2.6f},{"enWide",7},{"enAir",3.5f},{"gain",3.4f} }) },
+    { "RACK RIGS", "Tape Slapback", rig({ 3 }, { 10, 3 }, { {"drvOn",1},{"drvDrive",2.2f},{"teTime",1.6f},{"teFb",1.6f},{"teMix",4.4f},{"teWow",4},{"drvLevel",4},{"ampModel",1},{"gain",3.8f},{"cabType",7},{"revMix",1.2f} }) },
+    { "RACK RIGS", "Phase Sweep Wash", rig({ 1 }, { 7, 8, 2, 3 }, { {"xpRate",1.6f},{"xpMix",7},{"apRate",3},{"apDepth",4},{"dlyTimeL",500},{"dlyTimeR",375},{"dlyFb",4},{"dlyMix",3.4f},{"revType",1},{"revDecay",6},{"revMix",3},{"gain",3.4f} }) },
     };
     return p;
 }

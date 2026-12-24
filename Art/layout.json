@@ -245,32 +245,6 @@
    ]
   ]
  ],
- "units": [
-  [
-   "dim",
-   155,
-   240,
-   "SPACE CHORUS",
-   "STEREO DIMENSION PROCESSOR",
-   "silver"
-  ],
-  [
-   "dly",
-   395,
-   240,
-   "DUAL DELAY 3000",
-   "STEREO DIGITAL DELAY",
-   "black2"
-  ],
-  [
-   "rev",
-   635,
-   240,
-   "STUDIO VERB",
-   "PLATE  HALL  ROOM",
-   "blue"
-  ]
- ],
  "knobs": [
   {
    "page": "amp",
@@ -325,358 +299,1677 @@
    "label": "MASTER",
    "d": 62,
    "strip": "A"
-  },
-  {
-   "page": "pedal",
-   "id": "compSustain",
-   "x": 284,
-   "y": 382,
-   "label": "SUSTAIN",
-   "d": 58,
-   "strip": "A"
-  },
-  {
-   "page": "pedal",
-   "id": "compAttack",
-   "x": 370,
-   "y": 382,
-   "label": "ATTACK",
-   "d": 58,
-   "strip": "A"
-  },
-  {
-   "page": "pedal",
-   "id": "compLevel",
-   "x": 456,
-   "y": 382,
-   "label": "LEVEL",
-   "d": 58,
-   "strip": "A"
-  },
-  {
-   "page": "pedal",
-   "id": "boostGain",
-   "x": 700,
-   "y": 392,
-   "label": "GAIN",
-   "d": 92,
-   "strip": "B"
-  },
-  {
-   "page": "pedal",
-   "id": "drvDrive",
-   "x": 944,
-   "y": 382,
-   "label": "DRIVE",
-   "d": 58,
-   "strip": "A"
-  },
-  {
-   "page": "pedal",
-   "id": "drvTone",
-   "x": 1030,
-   "y": 382,
-   "label": "SPECTRUM",
-   "d": 58,
-   "strip": "A"
-  },
-  {
-   "page": "pedal",
-   "id": "drvLevel",
-   "x": 1116,
-   "y": 382,
-   "label": "LEVEL",
-   "d": 58,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "choRate",
-   "x": 975,
-   "y": 277,
-   "label": "RATE",
-   "d": 80,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "choDepth",
-   "x": 1107,
-   "y": 277,
-   "label": "DEPTH",
-   "d": 80,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "choMix",
-   "x": 1239,
-   "y": 277,
-   "label": "MIX",
-   "d": 80,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "dlyTimeL",
-   "x": 782,
-   "y": 519,
-   "label": "TIME L",
-   "d": 62,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "dlyTimeR",
-   "x": 880,
-   "y": 519,
-   "label": "TIME R",
-   "d": 62,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "dlyFb",
-   "x": 978,
-   "y": 519,
-   "label": "FEEDBACK",
-   "d": 62,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "dlyMod",
-   "x": 1076,
-   "y": 519,
-   "label": "MOD",
-   "d": 62,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "dlyTone",
-   "x": 1174,
-   "y": 519,
-   "label": "TONE",
-   "d": 62,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "dlyMix",
-   "x": 1272,
-   "y": 519,
-   "label": "MIX",
-   "d": 62,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "revPre",
-   "x": 858,
-   "y": 759,
-   "label": "PRE DLY",
-   "d": 64,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "revDecay",
-   "x": 960,
-   "y": 759,
-   "label": "DECAY",
-   "d": 64,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "revLow",
-   "x": 1062,
-   "y": 759,
-   "label": "LOW CUT",
-   "d": 64,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "revTone",
-   "x": 1164,
-   "y": 759,
-   "label": "TONE",
-   "d": 64,
-   "strip": "A"
-  },
-  {
-   "page": "rack",
-   "id": "revMix",
-   "x": 1266,
-   "y": 759,
-   "label": "MIX",
-   "d": 64,
-   "strip": "A"
   }
  ],
- "buttons": [
+ "devices": [
   {
-   "page": "rack",
-   "id": "choOn",
-   "x": 625,
-   "y": 243,
-   "label": "CHORUS",
-   "color": "amber",
-   "value": -1
+   "rack": 0,
+   "key": "comp",
+   "name": "Sustainer",
+   "sub": "COMPRESSOR",
+   "group": "DYNAMICS",
+   "on": "compOn",
+   "style": [
+    "0c4a78",
+    "eef3f8",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "compSustain",
+     "label": "SUSTAIN",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "compAttack",
+     "label": "ATTACK",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "compLevel",
+     "label": "LEVEL",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "choMode",
-   "x": 625,
-   "y": 321,
-   "label": "1",
-   "color": "amber",
-   "value": 0
+   "rack": 0,
+   "key": "boost",
+   "name": "Clean Boost",
+   "sub": "BOOSTER",
+   "group": "DYNAMICS",
+   "on": "boostOn",
+   "style": [
+    "d4d5d8m",
+    "17181a",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "boostGain",
+     "label": "GAIN",
+     "x": 143,
+     "y": 115,
+     "d": 92,
+     "strip": "B",
+     "default": null,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "choMode",
-   "x": 691,
-   "y": 321,
-   "label": "2",
-   "color": "amber",
-   "value": 1
+   "rack": 0,
+   "key": "drive",
+   "name": "Session Drive",
+   "sub": "OVERDRIVE",
+   "group": "DRIVE",
+   "on": "drvOn",
+   "style": [
+    "357053",
+    "f3efe0",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "drvDrive",
+     "label": "DRIVE",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "drvTone",
+     "label": "SPECTRUM",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "drvLevel",
+     "label": "LEVEL",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "choMode",
-   "x": 757,
-   "y": 321,
-   "label": "3",
-   "color": "amber",
-   "value": 2
+   "rack": 0,
+   "key": "dist",
+   "name": "Gravel",
+   "sub": "DISTORTION",
+   "group": "DRIVE",
+   "on": "dsOn",
+   "style": [
+    "d8691a",
+    "17110a",
+    "BB"
+   ],
+   "knobs": [
+    {
+     "id": "dsGain",
+     "label": "DIST",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "dsTone",
+     "label": "FILTER",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5.5,
+     "unit": "k"
+    },
+    {
+     "id": "dsLevel",
+     "label": "LEVEL",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "choMode",
-   "x": 823,
-   "y": 321,
-   "label": "4",
-   "color": "amber",
-   "value": 3
+   "rack": 0,
+   "key": "fuzz",
+   "name": "Velvet",
+   "sub": "FUZZ",
+   "group": "DRIVE",
+   "on": "fzOn",
+   "style": [
+    "6b2a7c",
+    "f4e6c4",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "fzGain",
+     "label": "FUZZ",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "fzTone",
+     "label": "TONE",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 4.5,
+     "unit": "k"
+    },
+    {
+     "id": "fzLevel",
+     "label": "LEVEL",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "dlyOn",
-   "x": 625,
-   "y": 483,
-   "label": "DELAY",
-   "color": "blue",
-   "value": -1
+   "rack": 0,
+   "key": "metal",
+   "name": "IRON CORE",
+   "sub": "HIGH GAIN",
+   "group": "DRIVE",
+   "on": "mtOn",
+   "style": [
+    "202124",
+    "e8452e",
+    "BB"
+   ],
+   "knobs": [
+    {
+     "id": "mtGain",
+     "label": "GAIN",
+     "x": 86,
+     "y": 68,
+     "d": 54,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "mtMid",
+     "label": "MID",
+     "x": 200,
+     "y": 68,
+     "d": 54,
+     "strip": "A",
+     "default": 4.5,
+     "unit": "k"
+    },
+    {
+     "id": "mtHigh",
+     "label": "HIGH",
+     "x": 86,
+     "y": 164,
+     "d": 54,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "mtLevel",
+     "label": "LEVEL",
+     "x": 200,
+     "y": 164,
+     "d": 54,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "dlySync",
-   "x": 625,
-   "y": 561,
-   "label": "SYNC",
-   "color": "amber",
-   "value": -1
+   "rack": 0,
+   "key": "wah",
+   "name": "Touch Wah",
+   "sub": "ENVELOPE FILTER",
+   "group": "FILTER",
+   "on": "whOn",
+   "style": [
+    "e0b62c",
+    "17110a",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "whPos",
+     "label": "FREQ",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    },
+    {
+     "id": "whSens",
+     "label": "SENS",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "whRes",
+     "label": "PEAK",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "dlyTap",
-   "x": 691,
-   "y": 561,
-   "label": "TAP",
-   "color": "amber",
-   "value": -1
+   "rack": 0,
+   "key": "oct",
+   "name": "Sub Octave",
+   "sub": "OCTAVER",
+   "group": "FILTER",
+   "on": "ocOn",
+   "style": [
+    "7a4a2a",
+    "f6e7c8",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "ocSub",
+     "label": "SUB",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "ocUp",
+     "label": "UP",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 0,
+     "unit": "k"
+    },
+    {
+     "id": "ocDry",
+     "label": "DRY",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 8,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "revOn",
-   "x": 625,
-   "y": 723,
-   "label": "REVERB",
-   "color": "blue",
-   "value": -1
+   "rack": 0,
+   "key": "phase",
+   "name": "Swirl",
+   "sub": "PHASER",
+   "group": "MODULATION",
+   "on": "phOn",
+   "style": [
+    "e8842a",
+    "1a0f06",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "phRate",
+     "label": "RATE",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 3.5,
+     "unit": "k"
+    },
+    {
+     "id": "phDepth",
+     "label": "DEPTH",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "phFb",
+     "label": "REGEN",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "revType",
-   "x": 625,
-   "y": 801,
-   "label": "PLATE",
-   "color": "blue",
-   "value": 0
+   "rack": 0,
+   "key": "flange",
+   "name": "Jet Stream",
+   "sub": "FLANGER",
+   "group": "MODULATION",
+   "on": "flOn",
+   "style": [
+    "b9bcc2m",
+    "14161c",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "flRate",
+     "label": "RATE",
+     "x": 86,
+     "y": 68,
+     "d": 54,
+     "strip": "A",
+     "default": 2.5,
+     "unit": "k"
+    },
+    {
+     "id": "flDepth",
+     "label": "DEPTH",
+     "x": 200,
+     "y": 68,
+     "d": 54,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "flMan",
+     "label": "MANUAL",
+     "x": 86,
+     "y": 164,
+     "d": 54,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    },
+    {
+     "id": "flFb",
+     "label": "REGEN",
+     "x": 200,
+     "y": 164,
+     "d": 54,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "revType",
-   "x": 691,
-   "y": 801,
-   "label": "HALL",
-   "color": "blue",
-   "value": 1
+   "rack": 0,
+   "key": "vibe",
+   "name": "Soul Vibe",
+   "sub": "ROTARY VIBE",
+   "group": "MODULATION",
+   "on": "viOn",
+   "style": [
+    "17181b",
+    "e9d9a8",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "viRate",
+     "label": "SPEED",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 4.5,
+     "unit": "k"
+    },
+    {
+     "id": "viDepth",
+     "label": "INTENSITY",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "viMix",
+     "label": "MIX",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
   },
   {
-   "page": "rack",
-   "id": "revType",
-   "x": 757,
-   "y": 801,
-   "label": "ROOM",
-   "color": "blue",
-   "value": 2
+   "rack": 0,
+   "key": "trem",
+   "name": "Pulse",
+   "sub": "TREMOLO",
+   "group": "MODULATION",
+   "on": "trOn",
+   "style": [
+    "a9d3c0",
+    "14241d",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "trRate",
+     "label": "RATE",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "trDepth",
+     "label": "DEPTH",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "trWave",
+     "label": "WAVE",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 2,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
+  },
+  {
+   "rack": 0,
+   "key": "chorus",
+   "name": "Blue Tide",
+   "sub": "ANALOG CHORUS",
+   "group": "MODULATION",
+   "on": "pcOn",
+   "style": [
+    "4aa3d0",
+    "0b1c28",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "pcRate",
+     "label": "RATE",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    },
+    {
+     "id": "pcDepth",
+     "label": "DEPTH",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "pcMix",
+     "label": "MIX",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
+  },
+  {
+   "rack": 0,
+   "key": "echo",
+   "name": "Dusk",
+   "sub": "ANALOG DELAY",
+   "group": "TIME",
+   "on": "peOn",
+   "style": [
+    "7c1f3a",
+    "f6dfe2",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "peTime",
+     "label": "TIME",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 7,
+     "unit": "k"
+    },
+    {
+     "id": "peFb",
+     "label": "REPEATS",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    },
+    {
+     "id": "peMix",
+     "label": "MIX",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
+  },
+  {
+   "rack": 0,
+   "key": "spring",
+   "name": "Drip",
+   "sub": "SPRING REVERB",
+   "group": "TIME",
+   "on": "spOn",
+   "style": [
+    "efe4cc",
+    "2a4a4a",
+    "Y"
+   ],
+   "knobs": [
+    {
+     "id": "spDecay",
+     "label": "DECAY",
+     "x": 57,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "spTone",
+     "label": "TONE",
+     "x": 143,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "spMix",
+     "label": "MIX",
+     "x": 229,
+     "y": 105,
+     "d": 58,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
+  },
+  {
+   "rack": 0,
+   "key": "shape",
+   "name": "TONE SHAPER",
+   "sub": "3-BAND EQ",
+   "group": "FILTER",
+   "on": "sqOn",
+   "style": [
+    "f0f0ee",
+    "1d2f6b",
+    "BB"
+   ],
+   "knobs": [
+    {
+     "id": "sqLow",
+     "label": "LOW",
+     "x": 86,
+     "y": 68,
+     "d": 54,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "sqMid",
+     "label": "MID",
+     "x": 200,
+     "y": 68,
+     "d": 54,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "sqHigh",
+     "label": "HIGH",
+     "x": 86,
+     "y": 164,
+     "d": 54,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "sqLevel",
+     "label": "LEVEL",
+     "x": 200,
+     "y": 164,
+     "d": 54,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": []
+  },
+  {
+   "rack": 1,
+   "key": "dim",
+   "name": "SPACE CHORUS",
+   "sub": "STEREO DIMENSION PROCESSOR",
+   "group": "MODULATION",
+   "on": "choOn",
+   "style": [
+    "silver",
+    "amber"
+   ],
+   "knobs": [
+    {
+     "id": "choRate",
+     "label": "RATE",
+     "x": 975,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "choDepth",
+     "label": "DEPTH",
+     "x": 1107,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "choMix",
+     "label": "MIX",
+     "x": 1239,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "choOn",
+     "label": "CHORUS",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "amber"
+    },
+    {
+     "id": "choMode",
+     "label": "1",
+     "x": 625,
+     "y": 166,
+     "value": 0,
+     "color": "amber"
+    },
+    {
+     "id": "choMode",
+     "label": "2",
+     "x": 691,
+     "y": 166,
+     "value": 1,
+     "color": "amber"
+    },
+    {
+     "id": "choMode",
+     "label": "3",
+     "x": 757,
+     "y": 166,
+     "value": 2,
+     "color": "amber"
+    },
+    {
+     "id": "choMode",
+     "label": "4",
+     "x": 823,
+     "y": 166,
+     "value": 3,
+     "color": "amber"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "dly",
+   "name": "DUAL DELAY 3000",
+   "sub": "STEREO DIGITAL DELAY",
+   "group": "TIME",
+   "on": "dlyOn",
+   "style": [
+    "black2",
+    "blue"
+   ],
+   "knobs": [
+    {
+     "id": "dlyTimeL",
+     "label": "TIME L",
+     "x": 782,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "dlyTimeR",
+     "label": "TIME R",
+     "x": 880,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "dlyFb",
+     "label": "FEEDBACK",
+     "x": 978,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "dlyMod",
+     "label": "MOD",
+     "x": 1076,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "dlyTone",
+     "label": "TONE",
+     "x": 1174,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "dlyMix",
+     "label": "MIX",
+     "x": 1272,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "dlyOn",
+     "label": "DELAY",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "blue"
+    },
+    {
+     "id": "dlySync",
+     "label": "SYNC",
+     "x": 625,
+     "y": 166,
+     "value": -1,
+     "color": "amber"
+    },
+    {
+     "id": "dlyTap",
+     "label": "TAP",
+     "x": 691,
+     "y": 166,
+     "value": -1,
+     "color": "amber"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "rev",
+   "name": "STUDIO VERB",
+   "sub": "PLATE  HALL  ROOM",
+   "group": "TIME",
+   "on": "revOn",
+   "style": [
+    "blue",
+    "blue"
+   ],
+   "knobs": [
+    {
+     "id": "revPre",
+     "label": "PRE DLY",
+     "x": 858,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "revDecay",
+     "label": "DECAY",
+     "x": 960,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "revLow",
+     "label": "LOW CUT",
+     "x": 1062,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "revTone",
+     "label": "TONE",
+     "x": 1164,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    },
+    {
+     "id": "revMix",
+     "label": "MIX",
+     "x": 1266,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": null,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "revOn",
+     "label": "REVERB",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "blue"
+    },
+    {
+     "id": "revType",
+     "label": "PLATE",
+     "x": 625,
+     "y": 166,
+     "value": 0,
+     "color": "blue"
+    },
+    {
+     "id": "revType",
+     "label": "HALL",
+     "x": 691,
+     "y": 166,
+     "value": 1,
+     "color": "blue"
+    },
+    {
+     "id": "revType",
+     "label": "ROOM",
+     "x": 757,
+     "y": 166,
+     "value": 2,
+     "color": "blue"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "bus",
+   "name": "BUS COMPRESSOR",
+   "sub": "STEREO LEVELLING",
+   "group": "DYNAMICS",
+   "on": "bcOn",
+   "style": [
+    "grey",
+    "green"
+   ],
+   "knobs": [
+    {
+     "id": "bcThr",
+     "label": "THRESHOLD",
+     "x": 782,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    },
+    {
+     "id": "bcRatio",
+     "label": "RATIO",
+     "x": 880,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    },
+    {
+     "id": "bcAtk",
+     "label": "ATTACK",
+     "x": 978,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "bcRel",
+     "label": "RELEASE",
+     "x": 1076,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    },
+    {
+     "id": "bcGain",
+     "label": "MAKE UP",
+     "x": 1174,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": 2,
+     "unit": "k"
+    },
+    {
+     "id": "bcMix",
+     "label": "MIX",
+     "x": 1272,
+     "y": 124,
+     "d": 62,
+     "strip": "A",
+     "default": 10,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "bcOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "micro",
+   "name": "MICRO PITCH",
+   "sub": "STEREO DETUNER",
+   "group": "PITCH",
+   "on": "mpOn",
+   "style": [
+    "black2",
+    "red"
+   ],
+   "knobs": [
+    {
+     "id": "mpDet",
+     "label": "DETUNE",
+     "x": 975,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    },
+    {
+     "id": "mpDly",
+     "label": "DELAY",
+     "x": 1107,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    },
+    {
+     "id": "mpMix",
+     "label": "MIX",
+     "x": 1239,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "mpOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "harm",
+   "name": "HARMONIZER H2",
+   "sub": "DUAL VOICE PITCH SHIFTER",
+   "group": "PITCH",
+   "on": "hmOn",
+   "style": [
+    "silver",
+    "red"
+   ],
+   "knobs": [
+    {
+     "id": "hmA",
+     "label": "VOICE A",
+     "x": 858,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": -5,
+     "unit": "s"
+    },
+    {
+     "id": "hmB",
+     "label": "VOICE B",
+     "x": 960,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 7,
+     "unit": "s"
+    },
+    {
+     "id": "hmLvA",
+     "label": "LEVEL A",
+     "x": 1062,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "hmLvB",
+     "label": "LEVEL B",
+     "x": 1164,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "hmMix",
+     "label": "MIX",
+     "x": 1266,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "hmOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "red"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "sphase",
+   "name": "PHASE SWEEP 8",
+   "sub": "EIGHT STAGE STEREO PHASER",
+   "group": "MODULATION",
+   "on": "xpOn",
+   "style": [
+    "green",
+    "green"
+   ],
+   "knobs": [
+    {
+     "id": "xpRate",
+     "label": "RATE",
+     "x": 870,
+     "y": 124,
+     "d": 72,
+     "strip": "A",
+     "default": 2.5,
+     "unit": "k"
+    },
+    {
+     "id": "xpDepth",
+     "label": "DEPTH",
+     "x": 993,
+     "y": 124,
+     "d": 72,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "xpFb",
+     "label": "REGEN",
+     "x": 1116,
+     "y": 124,
+     "d": 72,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    },
+    {
+     "id": "xpMix",
+     "label": "MIX",
+     "x": 1239,
+     "y": 124,
+     "d": 72,
+     "strip": "A",
+     "default": 7,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "xpOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "green"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "pan",
+   "name": "AUTO PAN",
+   "sub": "STEREO TREMOLO",
+   "group": "MODULATION",
+   "on": "apOn",
+   "style": [
+    "cream",
+    "amber"
+   ],
+   "knobs": [
+    {
+     "id": "apRate",
+     "label": "RATE",
+     "x": 975,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    },
+    {
+     "id": "apDepth",
+     "label": "DEPTH",
+     "x": 1107,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "apShape",
+     "label": "SHAPE",
+     "x": 1239,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 2,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "apOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "amber"
+    },
+    {
+     "id": "apMode",
+     "label": "PAN",
+     "x": 625,
+     "y": 166,
+     "value": 0,
+     "color": "amber"
+    },
+    {
+     "id": "apMode",
+     "label": "TREM",
+     "x": 691,
+     "y": 166,
+     "value": 1,
+     "color": "amber"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "rotary",
+   "name": "ROTARY 122",
+   "sub": "ROTATING SPEAKER",
+   "group": "MODULATION",
+   "on": "roOn",
+   "style": [
+    "brown",
+    "amber"
+   ],
+   "knobs": [
+    {
+     "id": "roDrive",
+     "label": "DRIVE",
+     "x": 975,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    },
+    {
+     "id": "roBal",
+     "label": "HORN",
+     "x": 1107,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "roMix",
+     "label": "MIX",
+     "x": 1239,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 8,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "roOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "amber"
+    },
+    {
+     "id": "roSpeed",
+     "label": "SLOW",
+     "x": 625,
+     "y": 166,
+     "value": 0,
+     "color": "amber"
+    },
+    {
+     "id": "roSpeed",
+     "label": "FAST",
+     "x": 691,
+     "y": 166,
+     "value": 1,
+     "color": "amber"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "tape",
+   "name": "TAPE ECHO 201",
+   "sub": "MAGNETIC TAPE DELAY",
+   "group": "TIME",
+   "on": "teOn",
+   "style": [
+    "olive",
+    "green"
+   ],
+   "knobs": [
+    {
+     "id": "teTime",
+     "label": "TIME",
+     "x": 858,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "teFb",
+     "label": "REPEATS",
+     "x": 960,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    },
+    {
+     "id": "teWow",
+     "label": "WOW",
+     "x": 1062,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    },
+    {
+     "id": "teTone",
+     "label": "TONE",
+     "x": 1164,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "teMix",
+     "label": "MIX",
+     "x": 1266,
+     "y": 124,
+     "d": 64,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "teOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "green"
+    },
+    {
+     "id": "teHead",
+     "label": "1",
+     "x": 625,
+     "y": 166,
+     "value": 0,
+     "color": "amber"
+    },
+    {
+     "id": "teHead",
+     "label": "2",
+     "x": 691,
+     "y": 166,
+     "value": 1,
+     "color": "amber"
+    },
+    {
+     "id": "teHead",
+     "label": "ALL",
+     "x": 757,
+     "y": 166,
+     "value": 2,
+     "color": "amber"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "shimmer",
+   "name": "SHIMMER VERB",
+   "sub": "OCTAVE REVERB",
+   "group": "TIME",
+   "on": "shOn",
+   "style": [
+    "violet",
+    "blue"
+   ],
+   "knobs": [
+    {
+     "id": "shDecay",
+     "label": "DECAY",
+     "x": 870,
+     "y": 124,
+     "d": 72,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    },
+    {
+     "id": "shAmt",
+     "label": "SHIMMER",
+     "x": 993,
+     "y": 124,
+     "d": 72,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "shTone",
+     "label": "TONE",
+     "x": 1116,
+     "y": 124,
+     "d": 72,
+     "strip": "A",
+     "default": 5,
+     "unit": "k"
+    },
+    {
+     "id": "shMix",
+     "label": "MIX",
+     "x": 1239,
+     "y": 124,
+     "d": 72,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "shOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "blue"
+    }
+   ]
+  },
+  {
+   "rack": 1,
+   "key": "wide",
+   "name": "STEREO ENHANCER",
+   "sub": "LOW  AIR  WIDTH",
+   "group": "DYNAMICS",
+   "on": "enOn",
+   "style": [
+    "black",
+    "amber"
+   ],
+   "knobs": [
+    {
+     "id": "enLow",
+     "label": "LOW",
+     "x": 975,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 3,
+     "unit": "k"
+    },
+    {
+     "id": "enAir",
+     "label": "AIR",
+     "x": 1107,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 4,
+     "unit": "k"
+    },
+    {
+     "id": "enWide",
+     "label": "WIDTH",
+     "x": 1239,
+     "y": 122,
+     "d": 80,
+     "strip": "A",
+     "default": 6,
+     "unit": "k"
+    }
+   ],
+   "buttons": [
+    {
+     "id": "enOn",
+     "label": "ON",
+     "x": 625,
+     "y": 88,
+     "value": -1,
+     "color": "amber"
+    }
+   ]
   }
  ],
- "windows": [
-  {
-   "page": "rack",
-   "id": "scope",
-   "x": 112,
-   "y": 191,
-   "w": 440,
-   "h": 168,
-   "unit": "dim"
-  },
-  {
-   "page": "rack",
-   "id": "dlyLcd",
-   "x": 112,
-   "y": 431,
-   "w": 440,
-   "h": 168,
-   "unit": "dly"
-  },
-  {
-   "page": "rack",
-   "id": "revView",
-   "x": 112,
-   "y": 671,
-   "w": 440,
-   "h": 168,
-   "unit": "rev"
-  }
- ],
- "pedals": [
-  [
-   "comp",
-   370,
-   "Sustainer",
-   "COMPRESSOR",
-   "compOn"
-  ],
-  [
-   "boost",
-   700,
-   "Clean Boost",
-   "BOOSTER",
-   "boostOn"
-  ],
-  [
-   "drive",
-   1030,
-   "Session Drive",
-   "OVERDRIVE",
-   "drvOn"
-  ]
+ "window": [
+  112,
+  36,
+  440,
+  168
  ],
  "scenes": {
   "amp": [
@@ -691,17 +1984,23 @@
    680,
    560
   ],
-  "pedal": [
+  "board": [
    0,
    150,
    1400,
    730
   ],
+  "pedal": [
+   557,
+   277,
+   286,
+   470
+  ],
   "rack": [
    0,
-   150,
+   395,
    1400,
-   730
+   240
   ]
  },
  "KX": [

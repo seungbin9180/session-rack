@@ -38,6 +38,15 @@ static APVTS::ParameterLayout makeLayout() {
     sw("dlyOn", "Delay On", true); sw("dlySync", "Delay Sync", false); unit("dlyTimeL", "Delay Time L", 10, 1500, 350, 380, " ms", 0); unit("dlyTimeR", "Delay Time R", 10, 1500, 350, 285, " ms", 0);
     knob("dlyFb", "Delay Feedback", 2.6f); knob("dlyMod", "Delay Mod", 2.4f); knob("dlyTone", "Delay Tone", 5); knob("dlyMix", "Delay Mix", 2.6f);
     sw("revOn", "Reverb On", true); choice("revType", "Reverb Type", { "Plate", "Hall", "Room" }, 0); unit("revPre", "Reverb Pre Delay", 0, 200, 50, 24, " ms", 0); knob("revDecay", "Reverb Decay", 5); knob("revLow", "Reverb Low Cut", 4.5f); knob("revTone", "Reverb Tone", 5.4f); knob("revMix", "Reverb Mix", 2.4f);
+    // Everything that is not declared above comes from the device table.
+    for (int rack = 0; rack < 2; ++rack) { juce::StringArray names { "Empty" }; const auto* list = rack ? layout::racks : layout::pedals; const int n = rack ? layout::numRacks : layout::numPedals;
+        for (int d = 0; d < n; ++d) { const auto& dev = list[d]; const juce::String title(dev.name); names.add(title); if (d < 3) continue;
+            sw(dev.on, (title + " On").toRawUTF8(), true);
+            for (int i = 0; i < dev.numKnobs; ++i) { const auto& k = layout::fxKnobs[dev.knob + i]; const auto name = title + " " + k.label;
+                if (k.unit == 's') l.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID { k.id, 1 }, name, juce::NormalisableRange<float>(-12, 12, 1), k.def, juce::AudioParameterFloatAttributes().withLabel("st").withStringFromValueFunction([](float v, int) { const int s = juce::roundToInt(v); return (s > 0 ? "+" : "") + juce::String(s) + " st"; })));
+                else knob(k.id, name.toRawUTF8(), k.def); }
+            for (int i = 1; i < dev.numButtons;) { const juce::String id(layout::fxButtons[dev.button + i].id); juce::StringArray o; for (; i < dev.numButtons && id == layout::fxButtons[dev.button + i].id; ++i) o.add(layout::fxButtons[dev.button + i].label); choice(id.toRawUTF8(), (title + " Mode").toRawUTF8(), o, 0); } }
+        for (int i = 0; i < RackProcessor::chainSlots; ++i) choice(RackProcessor::slotId(rack, i).toRawUTF8(), ((rack ? "Rack Slot " : "Pedal Slot ") + juce::String(i + 1)).toRawUTF8(), names, i < 3 ? i + 1 : 0); }
     return l;
 }
 
@@ -45,6 +54,13 @@ RackProcessor::RackProcessor()
     : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo()).withOutput("Output", juce::AudioChannelSet::stereo())),
       apvts(*this, nullptr, "SessionRack", makeLayout()) {
     for (auto* p : getParameters()) if (auto* q = dynamic_cast<juce::AudioProcessorParameterWithID*>(p)) raw[q->paramID.toStdString()] = apvts.getRawParameterValue(q->paramID);
+    for (int rack = 0; rack < 2; ++rack) {
+        for (int i = 0; i < chainSlots; ++i) slotRaw[rack][i] = apvts.getRawParameterValue(slotId(rack, i));
+        for (int d = 0; d < (rack ? layout::numRacks : layout::numPedals); ++d) { const auto& dev = (rack ? layout::racks : layout::pedals)[d]; auto& k = rack ? unitKnobs[(size_t) d + 1] : pedalKnobs[(size_t) d + 1]; k.on = apvts.getRawParameterValue(dev.on); for (int i = 0; i < dev.numKnobs; ++i) k.knob[(size_t) i] = apvts.getRawParameterValue(layout::fxKnobs[dev.knob + i].id); if (dev.numButtons > 1) k.mode[0] = apvts.getRawParameterValue(layout::fxButtons[dev.button + 1].id); }
+    }
+    { using namespace dsp; units[4] = std::make_unique<BusComp>(); units[5] = std::make_unique<MicroPitch>(); units[6] = std::make_unique<Harmonizer>(); units[7] = std::make_unique<StereoPhaser>(); units[8] = std::make_unique<AutoPan>(); units[9] = std::make_unique<Rotary>(); units[10] = std::make_unique<TapeEcho>(); units[11] = std::make_unique<Shimmer>(); units[12] = std::make_unique<Enhancer>();
+      for (auto& s : pedals) { s.fx[4] = std::make_unique<Distortion>(); s.fx[5] = std::make_unique<Fuzz>(); s.fx[6] = std::make_unique<Metal>(); s.fx[7] = std::make_unique<Wah>(); s.fx[8] = std::make_unique<Octaver>(); s.fx[9] = std::make_unique<Phaser>(); s.fx[10] = std::make_unique<Flanger>(); s.fx[11] = std::make_unique<Vibe>(); s.fx[12] = std::make_unique<Tremolo>(); s.fx[13] = std::make_unique<AnalogChorus>(); s.fx[14] = std::make_unique<AnalogEcho>(); s.fx[15] = std::make_unique<Spring>(); s.fx[16] = std::make_unique<Shape>(); } }
+    static_assert(layout::numPedals == 16 && layout::numRacks == 12, "every device in Art/layout.py needs its DSP here");
     addListener(&gestures); startTimerHz(20);
 }
 
@@ -58,13 +74,48 @@ void RackProcessor::prepareToPlay(double rate, int block) {
     const size_t order = fs > 100000 ? 1 : fs > 50000 ? 1 : 2; // 4x at 44.1/48k, 2x above
     os = std::make_unique<juce::dsp::Oversampling<float>>(1, order, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
     os->initProcessing((size_t) block); const double fo = fs * (double) (1 << order);
-    gate.prepare(fs); comp.prepare(fs); drive.prepare(fo); amp.prepare(fo); eq.prepare(fs); chorus.prepare(fs); delay.prepare(fs); reverb.prepare(fs);
+    gate.prepare(fs); pedals[0].prepare(fs); pedals[1].prepare(fo); for (int i = 4; i <= layout::numRacks; ++i) units[(size_t) i]->prepare(fs); for (int i = 1; i <= layout::numRacks; ++i) { unitOn[(size_t) i].prepare(fs, 18); unitIdle[(size_t) i] = false; } board = {}; rack = {}; adopt(false, wanted(false)); adopt(true, wanted(true)); amp.prepare(fo); eq.prepare(fs); chorus.prepare(fs); delay.prepare(fs); reverb.prepare(fs);
     for (int c = 0; c < 2; ++c) { lo[c].reset(); hi[c].reset(); } loFirst.reset(); outDcL.set(fs, 8); outDcR.set(fs, 8); outDcL.reset(); outDcR.reset();
-    for (int i = 0; i < sCount; ++i) sm[(size_t) i].prepare(i == sBoost || i == sDrv ? fo : fs, i == sGate || i == sTuner ? 8 : 18);
-    mono.setSize(1, block); wet.setSize(2, block);
+    for (int i = 0; i < sCount; ++i) sm[(size_t) i].prepare(fs, i == sGate || i == sTuner ? 8 : 18);
+    mono.setSize(1, block); hotBuf.assign((size_t) block << order, 0.0); wet.setSize(2, block);
     conv.prepare({ fs, (juce::uint32) block, 2 });
     refreshCab(true);
     setLatencySamples(juce::roundToInt(os->getLatencyInSamples()));
+}
+
+// ---- device chains
+void RackProcessor::PedalSet::prepare(double f) { fs = f; comp.prepare(f); drive.prepare(f); for (auto& e : fx) if (e != nullptr) e->prepare(f); for (auto& s : on) s.prepare(f, 18); idle.fill(false); }
+void RackProcessor::PedalSet::reset(int i) { if (i == 1) comp.prepare(fs); else if (i == 3) drive.prepare(fs); else if (fx[(size_t) i] != nullptr) fx[(size_t) i]->reset(); }
+void RackProcessor::resetUnit(int i) { // no allocation: these only clear memory
+    const auto wipe = [](dsp::DelayLine& d) { std::fill(d.d.begin(), d.d.end(), 0.f); };
+    if (i == 1) { wipe(chorus.a); wipe(chorus.b); } else if (i == 2) { wipe(delay.a); wipe(delay.b); } else if (i == 3) { for (auto& l : reverb.line) wipe(l); for (auto& l : reverb.ap) wipe(l); wipe(reverb.pre); } else if (units[(size_t) i] != nullptr) units[(size_t) i]->reset();
+}
+RackProcessor::Chain RackProcessor::wanted(bool r) const {
+    Chain c {}; int n = 0; for (auto* p : slotRaw[r]) { const int d = juce::roundToInt(p->load()); if (d > 0 && std::find(c.begin(), c.begin() + n, d) == c.begin() + n) c[(size_t) n++] = d; } return c;
+}
+void RackProcessor::adopt(bool r, const Chain& c) {
+    auto& o = r ? rack : board; const auto old = o.now; const int oldSplit = o.split; o.now = c;
+    if (r) { for (int d : c) if (d > 0 && std::find(old.begin(), old.end(), d) == old.end()) { resetUnit(d); unitOn[(size_t) d].prepare(fs, 18); } return; }
+    static constexpr bool dirty[] = { false, false, true, true, true, true, true, false, true, false, false, false, false, false, false, false, false };
+    o.split = 0; while (o.split < chainSlots && c[(size_t) o.split] > 0 && ! dirty[c[(size_t) o.split]]) ++o.split;
+    for (int i = 0; i < chainSlots; ++i) if (const int d = c[(size_t) i]; d > 0) { const auto at = std::find(old.begin(), old.end(), d) - old.begin(); const bool hot = i >= o.split; if (at == chainSlots || (at >= oldSplit) != hot) { pedals[hot].reset(d); pedals[hot].on[(size_t) d].prepare(pedals[hot].fs, 18); } }
+}
+std::vector<int> RackProcessor::chain(bool r) const { std::vector<int> v; for (int d : wanted(r)) if (d > 0) v.push_back(d); return v; }
+void RackProcessor::setChain(bool r, const std::vector<int>& v) { for (int i = 0; i < chainSlots; ++i) { auto* p = apvts.getParameter(slotId(r, i)); const float x = p->convertTo0to1(i < (int) v.size() ? (float) v[(size_t) i] : 0.f); if (! juce::exactlyEqual(p->getValue(), x)) p->setValueNotifyingHost(x); } }
+
+template <typename T> void RackProcessor::runPedals(T* x, int n, PedalSet& set, int from, int to, double& gr) {
+    for (int s = from; s < to; ++s) {
+        const int d = board.now[(size_t) s]; if (d == 0) break; const auto i = (size_t) d; auto& on = set.on[i]; const auto& k = pedalKnobs[i]; const auto kn = [&k](int j) { return k.knob[(size_t) j]->load() * .1; };
+        on.set(k.on->load() > .5f ? 1 : 0); const bool trails = set.fx[i] != nullptr && set.fx[i]->wetOnly;
+        if (! trails && on.t < .5 && on.y < 1e-6) { set.idle[i] = true; continue; }
+        if (set.idle[i]) { set.idle[i] = false; set.reset(d); }
+        if (d == 1) { const double cs = kn(0), ca = kn(1), cl = kn(2); for (int j = 0; j < n; ++j) { const double v = x[j], c = on.next(), y = set.comp.process(v, cs, ca, cl); x[j] = (T) (v + c * (y - v)); gr = std::max(gr, c * set.comp.gr); } }
+        else if (d == 2) { const double g = dsp::dB(k.knob[0]->load() * 1.8); for (int j = 0; j < n; ++j) x[j] = (T) (x[j] * (1 + on.next() * (g - 1))); }
+        else if (d == 3) { set.drive.tone(kn(1)); const double dd = kn(0), dl = kn(2); for (int j = 0; j < n; ++j) { const double v = x[j], c = on.next(), y = set.drive.process(v, dd, dl); x[j] = (T) (v + c * (y - v)); } }
+        else { auto& e = *set.fx[i]; for (int j = 0; j < 6; ++j) if (k.knob[(size_t) j] != nullptr) e.set(j, kn(j));
+            if (trails) for (int j = 0; j < n; ++j) { const double v = x[j]; x[j] = (T) (v + e.process(v * on.next())); }
+            else for (int j = 0; j < n; ++j) { const double v = x[j], c = on.next(), y = e.process(v); x[j] = (T) (v + c * (y - v)); } }
+    }
 }
 
 const std::vector<RackProcessor::Division>& RackProcessor::divisions() {
@@ -83,38 +134,38 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
     double bpm = tapBpm; if (auto* ph = getPlayHead()) if (auto p = ph->getPosition()) if (auto b = p->getBpm()) if (*b > 20) bpm = *b; tele.bpm = bpm;
 
     dsp::AmpParams ap; ap.model = (int) get("ampModel"); ap.tight = get("tight") * .1; ap.depth = get("depth") * .1; ap.harm = get("harmonics") * .1; ap.gain = get("gain") * .1; ap.bass = get("bass") * .1; ap.mid = get("mid") * .1; ap.treble = get("treble") * .1; ap.presence = get("presence") * .1; ap.master = get("master") * .1; ap.sag = get("sag") * .1; ap.bright = get("bright") > .5f; ap.fat = get("fat") > .5f;
-    amp.set(ap); drive.tone(get("drvTone") * .1);
+    amp.set(ap);
+    for (int r = 0; r < 2; ++r) { auto& o = r ? rack : board; const auto w = wanted(r); if (w != o.now && o.duck < .002) adopt(r, w); }
+    const double duckB = wanted(false) == board.now ? 1 : 0, duckR = wanted(true) == rack.now ? 1 : 0, duckStep = 1 / (fs * .004); const auto glide = [duckStep](double& d, double t) { d += juce::jlimit(-duckStep, duckStep, t - d); return d; };
     for (int c = 0; c < 2; ++c) { lo[c].pass(fs, get("loCut"), .707, true); hi[c].pass(fs, get("hiCut"), .707, false); }
     const auto s = [this](S i, double v) { sm[(size_t) i].set(v); }; const auto on = [this](const char* id) { return get(id) > .5f ? 1.0 : 0.0; };
-    s(sIn, dsp::dB(get("inGain"))); s(sOut, dsp::dB(get("outGain"))); s(sGate, on("gateOn")); s(sComp, on("compOn")); s(sBoost, on("boostOn")); s(sBoostG, 0); s(sDrv, on("drvOn")); s(sCab, on("cabOn"));
+    s(sIn, dsp::dB(get("inGain"))); s(sOut, dsp::dB(get("outGain"))); s(sGate, on("gateOn")); s(sCab, on("cabOn"));
     s(sEq, on("eqOn")); for (int i = 0; i < dsp::eqBands; ++i) eq.g[(size_t) i].set(get(eqIds[i]));
-    s(sCho, on("choOn")); s(sChoMix, get("choMix") * .1); s(sDly, on("dlyOn")); s(sDlyMix, std::pow(get("dlyMix") * .1, 1.3)); s(sFb, get("dlyFb") * .095); s(sRev, on("revOn") * std::pow(get("revMix") * .1, 1.4) * 1.3); s(sTuner, on("tuner"));
+    s(sChoMix, get("choMix") * .1); s(sDlyMix, std::pow(get("dlyMix") * .1, 1.3)); s(sFb, get("dlyFb") * .095); s(sRev, on("revOn") * std::pow(get("revMix") * .1, 1.4) * 1.3); s(sTuner, on("tuner"));
     double tl = get("dlyTimeL"), tr = get("dlyTimeR");
     if (get("dlySync") > .5f) { tl = divisions()[(size_t) nearestDivision(tl, bpm)].beats * 60000 / bpm; tr = divisions()[(size_t) nearestDivision(tr, bpm)].beats * 60000 / bpm; }
     delay.tL.set(std::min(tl, 2000.0)); delay.tR.set(std::min(tr, 2000.0)); delay.tone(get("dlyTone") * .1); reverb.preT.set(get("revPre")); reverb.set((int) get("revType"), get("revDecay") * .1, get("revTone") * .1, get("revLow") * .1);
-    const double thr = get("gateThr"), cs = get("compSustain") * .1, ca = get("compAttack") * .1, cl = get("compLevel") * .1, dd = get("drvDrive") * .1, dl = get("drvLevel") * .1, bg = dsp::dB(get("boostGain") * 1.8);
+    const double thr = get("gateThr");
+    for (int d : rack.now) if (d > 0) { const auto& k = unitKnobs[(size_t) d]; unitOn[(size_t) d].set(k.on->load() > .5f ? 1 : 0); if (d > 3) { auto& u = *units[(size_t) d]; for (int j = 0; j < 6; ++j) if (k.knob[(size_t) j] != nullptr) u.set(j, d == 6 && j < 2 ? k.knob[(size_t) j]->load() : k.knob[(size_t) j]->load() * .1); if (k.mode[0] != nullptr) u.mode[0] = juce::roundToInt(k.mode[0]->load()); } }
     const int cm = (int) get("choMode"); const double cr = get("choRate") * .1, cd = get("choDepth") * .1, dm = get("dlyMod") * .1;
 
     const int nin = getMainBusNumInputChannels(), nout = getMainBusNumOutputChannels(), maxB = mono.getNumSamples(); float pin = 0, pout = 0; double gr = 0;
     for (int off = 0; off < total; off += maxB) {
         const int n = juce::jmin(maxB, total - off); float* x = mono.getWritePointer(0);
         const float* i0 = buf.getReadPointer(0, off); const float* i1 = nin > 1 ? buf.getReadPointer(1, off) : i0;
-        int w = tele.pos.load(std::memory_order_relaxed), wp = tele.postPos.load(std::memory_order_relaxed);
+        double* hot = hotBuf.data(); int w = tele.pos.load(std::memory_order_relaxed), wp = tele.postPos.load(std::memory_order_relaxed);
         for (int i = 0; i < n; ++i) {
             double v = .5 * (i0[i] + i1[i]) * sm[sIn].next(); if (! std::isfinite(v)) v = 0; pin = std::max(pin, (float) std::abs(v));
             tele.ring[(size_t) w].store((float) v, std::memory_order_relaxed); w = (w + 1) & 8191;
             const double gt = sm[sGate].next(), gated = gate.process(v, thr); v += gt * (gated - v);
-            const double c = sm[sComp].next(), cv = comp.process(v, cs, ca, cl); v += c * (cv - v); gr = std::max(gr, c * comp.gr);
-            x[i] = (float) v;
+            hot[i] = v;
         }
         tele.pos.store(w, std::memory_order_release);
+        runPedals(hot, n, pedals[0], 0, board.split, gr); if (board.duck < 1 || duckB < 1) for (int i = 0; i < n; ++i) hot[i] *= glide(board.duck, duckB); for (int i = 0; i < n; ++i) x[i] = (float) hot[i];
         juce::dsp::AudioBlock<float> block(mono.getArrayOfWritePointers(), 1, (size_t) n);
         auto up = os->processSamplesUp(block); float* u = up.getChannelPointer(0);
-        for (size_t i = 0; i < up.getNumSamples(); ++i) {
-            double v = u[i]; const double b = sm[sBoost].next(), d = sm[sDrv].next();
-            v *= 1 + b * (bg - 1); const double dv = drive.process(v, dd, dl); v += d * (dv - v);
-            u[i] = (float) amp.process(v);
-        }
+        const int nu = (int) up.getNumSamples(); for (int i = 0; i < nu; ++i) hot[i] = u[i];
+        runPedals(hot, nu, pedals[1], board.split, chainSlots, gr); for (int i = 0; i < nu; ++i) u[i] = (float) amp.process(hot[i]);
         os->processSamplesDown(block);
         for (int c = 0; c < 2; ++c) wet.copyFrom(c, 0, mono, 0, 0, n); juce::dsp::AudioBlock<float> wb(wet.getArrayOfWritePointers(), 2, (size_t) n); conv.process(juce::dsp::ProcessContextReplacing<float>(wb));
         const float *wl = wet.getReadPointer(0), *wr = wet.getReadPointer(1); float* o0 = buf.getWritePointer(0, off); float* o1 = nout > 1 ? buf.getWritePointer(1, off) : nullptr;
@@ -122,9 +173,14 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
             const double c = sm[sCab].next(), fl = hi[0].process(lo[0].process(wl[i])), fr = hi[1].process(lo[1].process(wr[i])); double L = x[i] + c * (fl - x[i]), R = x[i] + c * (fr - x[i]);
             const double e = sm[sEq].next(); if (e > 1e-6) { double el = L, er = R; eq.process(el, er); L += e * (el - L); R += e * (er - R); } else if (! eq.stale) eq.reset();
             tele.post[(size_t) wp].store((float) (.5 * (L + R)), std::memory_order_relaxed); wp = (wp + 1) & 8191;
-            const double ch = sm[sCho].next() * sm[sChoMix].next(); chorus.process(L, R, cm, cr, cd, ch);
-            const double dOn = sm[sDly].next(); { double dL = L * dOn, dR = R * dOn; const double sL = dL, sR = dR; delay.process(dL, dR, sm[sFb].next(), dm, sm[sDlyMix].next()); L += dL - sL; R += dR - sR; }
-            reverb.process(L, R, sm[sRev].next());
+            if (rack.duck < 1 || duckR < 1) glide(rack.duck, duckR);
+            const double cm0 = sm[sChoMix].next(), fb0 = sm[sFb].next(), dm0 = sm[sDlyMix].next(), rv0 = sm[sRev].next(), dryL = L, dryR = R;
+            for (int d : rack.now) { if (d == 0) break; auto& o = unitOn[(size_t) d]; const double c1 = o.next();
+                if (d == 1) { if (c1 > 1e-6) chorus.process(L, R, cm, cr, cd, c1 * cm0); }
+                else if (d == 2) { double dL = L * c1, dR = R * c1; const double sL = dL, sR = dR; delay.process(dL, dR, fb0, dm, dm0); L += dL - sL; R += dR - sR; }
+                else if (d == 3) reverb.process(L, R, rv0);
+                else { auto& u = *units[(size_t) d]; if (u.wetOnly) { double a = L * c1, b = R * c1; u.process(a, b); L += a; R += b; } else if (c1 > 1e-6) { if (unitIdle[(size_t) d]) { u.reset(); unitIdle[(size_t) d] = false; } double a = L, b = R; u.process(a, b); L += c1 * (a - L); R += c1 * (b - R); } else unitIdle[(size_t) d] = true; } }
+            if (rack.duck < 1) { L = dryL + rack.duck * (L - dryL); R = dryR + rack.duck * (R - dryR); }
             const double g = sm[sOut].next() * (1 - sm[sTuner].next()); L = outDcL.hp(L) * g; R = outDcR.hp(R) * g;
             // soft ceiling: untouched below -1.4 dBFS, never above 0
             auto ceil = [](double v) { const double a = std::abs(v), t = .85; return a <= t ? v : std::copysign(t + (1 - t) * std::tanh((a - t) / (1 - t)), v); }; L = ceil(L); R = ceil(R);
@@ -134,7 +190,7 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
     }
     for (int c = nout; c < buf.getNumChannels(); ++c) buf.clear(c, 0, total);
     auto hold = [total, this](std::atomic<float>& a, float v) { a = std::max(v, a.load() * (float) std::exp(-total / (fs * .25))); };
-    hold(tele.in, pin); hold(tele.out, pout); hold(tele.gr, (float) gr); hold(tele.dly, (float) delay.lvl); hold(tele.rev, (float) reverb.lvl); tele.heat = (float) amp.heat; tele.lfo = (float) chorus.lfo;
+    hold(tele.in, pin); hold(tele.out, pout); hold(tele.gr, (float) gr); hold(tele.dly, (float) delay.lvl); hold(tele.rev, (float) reverb.lvl); tele.heat = (float) amp.heat; tele.lfo = (float) chorus.lfo; for (int d : rack.now) if (d > 3) tele.unit[(size_t) d] = (float) units[(size_t) d]->meter;
 }
 
 void RackProcessor::applyIR(const std::vector<float>& l, const std::vector<float>& r, double sr) {
