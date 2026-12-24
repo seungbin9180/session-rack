@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: build
   cancel-in-progress: true
@@ -31,8 +31,18 @@ jobs:
           $v = Start-Process pv\pluginval.exe -ArgumentList '--strictness-level','5','--validate',"`"$env:CommonProgramFiles\VST3\Session Rack.vst3`"" -Wait -PassThru -RedirectStandardOutput pv.log; Get-Content pv.log -Tail 15; if ($v.ExitCode) { exit 1 }
       - uses: actions/upload-artifact@v4
         with: { name: SessionRack-Windows, path: dist/*.exe, if-no-files-found: error }
-  macos:
-    runs-on: macos-latest
+      - name: Publish to the release
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --target "$GITHUB_SHA" --title "Session Rack 1.0.0" --notes "Windows: SessionRack-Windows-Setup.exe / macOS (Apple Silicon + Intel): SessionRack-macOS.pkg" || gh release view v1.0.0 >/dev/null
+          gh release upload v1.0.0 dist/SessionRack-* --clobber
+  macos: # both runners build the same universal package; two so one busy pool cannot block a release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: cmake -S . -B build -G Xcode
@@ -49,18 +59,10 @@ jobs:
           auval -v aufx Srk1 Ssrk | tail -15
         shell: bash -eo pipefail {0}
       - uses: actions/upload-artifact@v4
-        with: { name: SessionRack-macOS, path: dist/*.pkg, if-no-files-found: error }
-  release:
-    needs: [windows, macos]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
-      - run: |
-          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --target "$GITHUB_SHA" --title "Session Rack 1.0.0" --notes "Windows: SessionRack-Windows-Setup.exe / macOS (Apple Silicon + Intel): SessionRack-macOS.pkg"
-          gh release upload v1.0.0 dist/* --clobber
+        with: { name: "SessionRack-${{ matrix.os }}", path: dist/*.pkg, if-no-files-found: error }
+      - name: Publish to the release
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --target "$GITHUB_SHA" --title "Session Rack 1.0.0" --notes "Windows: SessionRack-Windows-Setup.exe / macOS (Apple Silicon + Intel): SessionRack-macOS.pkg" || gh release view v1.0.0 >/dev/null
+          gh release upload v1.0.0 dist/SessionRack-* --clobber
