@@ -12,6 +12,9 @@ constexpr double pi = 3.14159265358979323846;
 inline double dB(double x) { return std::pow(10.0, x / 20.0); }
 inline double clamp(double x, double a, double b) { return std::min(b, std::max(a, x)); }
 
+constexpr int eqBands = 8;
+constexpr double eqFreq[eqBands] = { 80, 160, 320, 640, 1250, 2500, 5000, 10000 }, eqQ = 1.2;
+
 struct Smooth { // one-pole parameter smoother
     double y = 0, t = 0, a = 0.001; bool first = true;
     void prepare(double fs, double ms = 20) { a = 1 - std::exp(-1.0 / (fs * ms * 0.001)); first = true; }
@@ -36,6 +39,7 @@ struct Biquad {
         double A = std::pow(10, g / 40), w = 2 * pi * std::min(f, fs * .45) / fs, al = std::sin(w) / (2 * q), c = std::cos(w);
         norm(1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
     }
+    double magnitude(double fs, double f) const { const auto z = std::polar(1.0, -2 * pi * f / fs); return std::abs((b0 + z * (b1 + z * b2)) / (1.0 + z * (a1 + z * a2))); }
     void shelf(double fs, double f, double g, bool high) {
         double A = std::pow(10, g / 40), w = 2 * pi * std::min(f, fs * .45) / fs, s = std::sin(w) / 2 * std::sqrt(2.0), c = std::cos(w) * (high ? -1 : 1), k = 2 * std::sqrt(A) * s, h = high ? -1 : 1;
         norm(A * ((A + 1) - (A - 1) * c + k), h * 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - k),
@@ -138,6 +142,16 @@ struct Drive {
         const double c = y >= 0 ? std::tanh(y) : 1.15 * std::tanh(y / 1.15 * .96);
         const double clean = .45 * (1 - drive) * x;
         return hiS.process(lowS.process(lp.process(dc.hp(c) * .22))) * dB((level - .5) * 36) * 1.25 + clean * dB((level - .5) * 24);
+    }
+};
+
+struct GraphicEq { // stereo octave EQ after the cabinet; gains glide so moving a fader never clicks
+    std::array<Smooth, eqBands> g; Biquad f[2][eqBands]; double fs = 48000, cur[eqBands] {}; int count = 0; bool stale = true;
+    void prepare(double r) { fs = r; for (auto& s : g) s.prepare(fs / 16, 25); reset(); }
+    void reset() { for (auto& c : f) for (auto& b : c) b.reset(); count = 0; stale = true; }
+    void process(double& l, double& r) {
+        if (count-- <= 0) { count = 15; for (int i = 0; i < eqBands; ++i) { const double v = g[(size_t) i].next(); if (! stale && std::abs(v - cur[i]) < 1e-4) continue; cur[i] = v; for (auto& c : f) c[i].peak(fs, eqFreq[i], eqQ, v); } stale = false; }
+        for (int i = 0; i < eqBands; ++i) { l = f[0][i].process(l); r = f[1][i].process(r); }
     }
 };
 

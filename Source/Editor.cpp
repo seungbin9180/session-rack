@@ -56,6 +56,7 @@ void glassSheen(Graphics& g, Rectangle<float> r) {
 Colour ledColour(const String& n) { return n == "green" ? Colour(0xff35ff5a) : n == "red" ? Colour(0xffff3020) : n == "blue" ? Colour(0xff3c9cff) : Colour(0xffff8a1c); }
 const Colour vfd(0xff56e6ff), amber(0xffffa63a), ice(0xff9cc8ff);
 
+constexpr int faderTravel = 384, faderPad = 28; // 12 dB each way
 struct Skin : LookAndFeel_V4 {
     Skin() {
         setColour(PopupMenu::backgroundColourId, Colour(0xff151517)); setColour(PopupMenu::textColourId, Colour(0xffe9e6dd)); setColour(PopupMenu::headerTextColourId, Colour(0xffd9ad5e));
@@ -63,6 +64,10 @@ struct Skin : LookAndFeel_V4 {
         setColour(TooltipWindow::backgroundColourId, Colour(0xff151517)); setColour(TooltipWindow::textColourId, Colour(0xffe9e6dd)); setColour(TooltipWindow::outlineColourId, Colour(0xff3a3a3e));
     }
     Font getPopupMenuFont() override { return semi(19); }
+    Slider::SliderLayout getSliderLayout(Slider& s) override { // EQ faders: make the drag range match the drawn track
+        if (s.getSliderStyle() != Slider::LinearVertical) return LookAndFeel_V4::getSliderLayout(s);
+        Slider::SliderLayout l; l.sliderBounds = { 0, faderPad, s.getWidth(), faderTravel }; return l;
+    }
 };
 } // namespace
 
@@ -125,6 +130,7 @@ struct FlatButton : Button { // text button; optionally bound to an on/off param
     void paintButton(Graphics& g, bool over, bool down) override {
         const auto r = getLocalBounds().toFloat().reduced(.5f); const auto t = getButtonText(); const auto ink = active ? Colour(0xff15120c) : Colour(0xffe9e6dd); g.setColour(active ? tint : Colours::white.withAlpha(down ? .17f : over ? .12f : .06f)); g.fillRoundedRectangle(r, 6); g.setColour(ink);
         if (t == "<" || t == ">") { Path p; const float d = t == "<" ? -1.f : 1.f; p.startNewSubPath(r.getCentreX() - 3 * d, r.getCentreY() - 6); p.lineTo(r.getCentreX() + 3 * d, r.getCentreY()); p.lineTo(r.getCentreX() - 3 * d, r.getCentreY() + 6); g.strokePath(p, PathStrokeType(2, PathStrokeType::curved, PathStrokeType::rounded)); return; }
+        if (t == "undo" || t == "redo") { const float d = t == "undo" ? -1.f : 1.f, x = r.getCentreX(), y = r.getCentreY(); Path p; p.startNewSubPath(x + 5 * d, y - 8); p.lineTo(x + 9 * d, y - 4); p.lineTo(x + 5 * d, y); p.startNewSubPath(x + 9 * d, y - 4); p.lineTo(x - 2 * d, y - 4); p.cubicTo(x - 10 * d, y - 4, x - 10 * d, y + 7, x - 2 * d, y + 7); p.lineTo(x + 3 * d, y + 7); g.setColour(ink.withAlpha(isEnabled() ? 1.f : .28f)); g.strokePath(p, PathStrokeType(1.9f, PathStrokeType::curved, PathStrokeType::rounded)); return; }
         g.setFont(semi(size > 0 ? size : 16)); g.drawText(t, left ? r.reduced(12, 0) : r, left ? Justification::centredLeft : Justification::centred);
         if (left) { Path p; const float x = r.getRight() - 18, y = r.getCentreY(); p.startNewSubPath(x - 5, y - 2.5f); p.lineTo(x, y + 2.5f); p.lineTo(x + 5, y - 2.5f); g.strokePath(p, PathStrokeType(1.8f)); }
     }
@@ -300,6 +306,57 @@ struct PedalPage final : Page {
     RackProcessor& proc; Sprite img; OwnedArray<Knob> knobs; OwnedArray<Foot> sw;
 };
 
+// One EQ fader. It lies on top of the response graph, on its own frequency.
+struct Band final : Slider {
+    Band(RackProcessor& p, Shared& s, int i) : shared(s), index(i) { setLookAndFeel(&*s.skin); /* before the first resize, which fixes the drag range */ setSliderStyle(LinearVertical); setTextBoxStyle(NoTextBox, false, 0, 0); att = std::make_unique<AudioProcessorValueTreeState::SliderAttachment>(p.apvts, RackProcessor::eqIds[i], *this); setDoubleClickReturnValue(true, 0); setTitle(p.apvts.getParameter(RackProcessor::eqIds[i])->getName(40)); setMouseCursor(MouseCursor::UpDownResizeCursor); setSliderSnapsToMousePosition(false); }
+    ~Band() override { setLookAndFeel(nullptr); }
+    enum { travel = faderTravel, pad = faderPad }; // the graph uses the same scale
+    static float yFor(double db) { return pad + (float) (.5 - db / 24) * travel; }
+    void paint(Graphics& g) override {
+        const float x = (float) getWidth() * .5f, y = yFor(getValue()), a = isEnabled() ? 1.f : .35f; const bool hot = isMouseOverOrDragging() && isEnabled(); g.setColour(Colours::white.withAlpha(.07f * a)); g.fillRoundedRectangle(x - 2, pad, 4, travel, 2);
+        g.setColour(shared.tint.withAlpha(.55f * a)); const float z = yFor(0); g.fillRoundedRectangle(x - 2, jmin(y, z), 4, std::abs(y - z), 2); if (hot) glow(g, { x, y }, 34, shared.tint, .35f);
+        const auto c = Rectangle<float>(44, 22).withCentre({ x, y }); g.setColour(Colours::black.withAlpha(.5f * a)); g.fillRoundedRectangle(c.translated(0, 3).expanded(1), 5); g.setGradientFill(ColourGradient(Colour(hot ? 0xff5a5e67 : 0xff494c54), 0, c.getY(), Colour(0xff1f2024), 0, c.getBottom(), false)); g.fillRoundedRectangle(c, 5); g.setColour(Colours::white.withAlpha(.2f * a)); g.drawRoundedRectangle(c.reduced(.5f), 5, 1); g.setColour(shared.tint.withAlpha(a)); g.fillRect(c.getX() + 7, c.getCentreY() - 1, c.getWidth() - 14, 2.f);
+        const double f = ::dsp::eqFreq[index]; g.setFont(semi(16)); g.setColour(Colour(0xffa9abb2).withAlpha(a)); g.drawText(f < 1000 ? String((int) f) : String(f / 1000, f == 1250 ? 2 : f == 2500 ? 1 : 0) + "k", 0, 442, getWidth(), 18, Justification::centred); g.setFont(semi(17)); g.setColour(Colour(0xfff1ede4).withAlpha(a)); g.drawText((getValue() > .04 ? "+" : "") + String(getValue(), 1), 0, 462, getWidth(), 20, Justification::centred);
+    }
+    void mouseEnter(const MouseEvent& e) override { Slider::mouseEnter(e); repaint(); } void mouseExit(const MouseEvent& e) override { Slider::mouseExit(e); repaint(); }
+    void enablementChanged() override { repaint(); }
+    Shared& shared; const int index; std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment> att;
+};
+
+struct EqPage final : Page {
+    static constexpr int left = 60, top = 226, width = 1280, height = 500;
+    EqPage(RackProcessor& p, Shared& s) : proc(p), shared(s) {
+        for (int i = 0; i < ::dsp::eqBands; ++i) { auto* b = bands.add(new Band(p, s, i)); addAndMakeVisible(b); b->setBounds(roundToInt(xFor(::dsp::eqFreq[i])) - 32, top, 64, 486); }
+        addAndMakeVisible(power); power.setBounds(1300, 170, 34, 34); power.setTitle("EQ on"); power.onState = [this](bool o) { for (auto* b : bands) b->setEnabled(o); repaint(); }; power.bind(p, "eqOn");
+        int x = 60; for (auto& c : curves()) { auto* b = shapes.add(new FlatButton(c.name)); addAndMakeVisible(b); b->setBounds(x, 750, 130, 36); x += 140; b->setTooltip(c.help); b->onClick = [this, &c] { proc.edit([&] { for (int i = 0; i < ::dsp::eqBands; ++i) set(RackProcessor::eqIds[i], c.db[i]); set("eqOn", 1); }); }; }
+        smooth.assign(size / 2, -120.f);
+    }
+    struct Curve { const char *name, *help; float db[::dsp::eqBands]; };
+    static const std::vector<Curve>& curves() { static const std::vector<Curve> c {
+        { "FLAT", "All bands to zero", { 0, 0, 0, 0, 0, 0, 0, 0 } }, { "LEAD LIFT", "Brings a solo forward without more level on the lows", { -2, -1, 0, 2, 3.5f, 3, .5f, -1 } }, { "RHYTHM SCOOP", "Leaves room for the vocal", { 1.5f, 1, -1, -3, -2, 1, 2, .5f } },
+        { "WARM", "Rounder, darker clean", { 1, 2, 1.5f, 0, 0, -1.5f, -3, -4 } }, { "SPARKLE", "Air and pick attack", { -1, -1, -1, -.5f, 0, 1.5f, 3, 3.5f } }, { "MIX CUT", "Clears mud and fizz so it sits in a band mix", { -5, -2.5f, -2, 0, 1.5f, 1, -1, -4 } } }; return c; }
+    void set(const char* id, float v) { auto* p = proc.apvts.getParameter(id); p->setValueNotifyingHost(p->convertTo0to1(v)); }
+    static float xFor(double f) { return left + (float) (std::log2(f / 45) / std::log2(18000.0 / 45)) * width; }
+    static double fFor(float x) { return 45 * std::pow(18000.0 / 45, (x - left) / width); }
+    static float yFor(double db) { return (float) top + Band::yFor(db); }
+    void visibilityChanged() override { std::fill(smooth.begin(), smooth.end(), -120.f); }
+    void tick() override { // the spectrum of what the EQ puts out
+        const int p = proc.tele.postPos.load(std::memory_order_acquire); std::vector<float> d(size * 2, 0.f); for (int i = 0; i < size; ++i) d[(size_t) i] = proc.tele.post[(size_t) ((p + 8192 - size + i) & 8191)].load(std::memory_order_relaxed);
+        window.multiplyWithWindowingTable(d.data(), size); fft.performFrequencyOnlyForwardTransform(d.data(), true); for (int i = 0; i < size / 2; ++i) { const float v = Decibels::gainToDecibels(d[(size_t) i] * 2 / size, -120.f); auto& s = smooth[(size_t) i]; s = v > s ? s + .6f * (v - s) : jmax(v, s - 1.4f); }
+        repaint(left, top, width, 440);
+    }
+    void paint(Graphics& g) override {
+        backdrop(g, shared.tint); heading(g, 60, 158, "Graphic EQ", "After the cabinet, before the rack effects", "", shared.tint); const Rectangle<float> box(left, top, width, height); g.setColour(Colour(0xff101114)); g.fillRoundedRectangle(box, 10); g.setColour(Colours::white.withAlpha(.08f)); g.drawRoundedRectangle(box.reduced(.5f), 10, 1);
+        const float a = power.active ? 1.f : .3f; g.setFont(semi(13.5f)); for (int db = -12; db <= 12; db += 6) { g.setColour(Colours::white.withAlpha(db == 0 ? .16f : .06f)); g.fillRect((float) left + 46, yFor(db), (float) width - 60, 1.f); g.setColour(Colour(0xff777a82)); g.drawText((db > 0 ? "+" : "") + String(db), left + 8, (int) yFor(db) - 9, 30, 18, Justification::centredRight); }
+        g.saveState(); g.reduceClipRegion(left + 46, top + 4, width - 60, 432); const double sr = jmax(8000.0, proc.getSampleRate()); const float x0 = left + 46, x1 = left + width - 14, floorY = (float) top + 436;
+        Path sp; sp.startNewSubPath(x0, floorY); for (float x = x0; x <= x1; x += 3) { const double lo = fFor(x) * size / sr, hi = fFor(x + 3) * size / sr; float v = -120; if (hi - lo < 1) { const int k = jlimit(0, size / 2 - 2, (int) lo); v = smooth[(size_t) k] + (float) (lo - k) * (smooth[(size_t) k + 1] - smooth[(size_t) k]); } else for (int k = (int) lo; k <= jmin(size / 2 - 1, (int) hi); ++k) v = jmax(v, smooth[(size_t) k]); v += 3.f * (float) std::log2(fFor(x) / 1000); sp.lineTo(x, jmap(jlimit(-84.f, -12.f, v), -84.f, -12.f, floorY, (float) top + 40)); }
+        sp.lineTo(x1, floorY); sp.closeSubPath(); g.setGradientFill(ColourGradient(ice.withAlpha(.26f), 0, (float) top, ice.withAlpha(.04f), 0, floorY, false)); g.fillPath(sp);
+        ::dsp::Biquad f[::dsp::eqBands]; for (int i = 0; i < ::dsp::eqBands; ++i) f[i].peak(sr, ::dsp::eqFreq[i], ::dsp::eqQ, bands[i]->getValue()); Path c; for (float x = x0; x <= x1; x += 4) { double m = 1; for (auto& b : f) m *= b.magnitude(sr, jmin(fFor(x), sr * .49)); const Point<float> q(x, yFor(20 * std::log10(m))); if (x <= x0) c.startNewSubPath(q); else c.lineTo(q); }
+        g.setColour(shared.tint.withAlpha(.16f * a)); g.strokePath(c, PathStrokeType(8, PathStrokeType::curved)); g.setColour(shared.tint.withAlpha(a)); g.strokePath(c, PathStrokeType(2.4f, PathStrokeType::curved)); g.restoreState();
+    }
+    enum { size = 4096 }; RackProcessor& proc; Shared& shared; OwnedArray<Band> bands; OwnedArray<FlatButton> shapes; Power power; std::vector<float> smooth; juce::dsp::FFT fft { 12 }; juce::dsp::WindowingFunction<float> window { (size_t) size, juce::dsp::WindowingFunction<float>::hann };
+};
+
 struct FxPage final : Page {
     FxPage(RackProcessor& p, Shared& s) : img(ASSET(rack_jpg)) {
         for (auto& w : layout::windows) { const String i(w.id); Panel* q = i == "scope" ? (Panel*) new ChorusScope(p) : i == "dlyLcd" ? (Panel*) new DelayLcd(p) : (Panel*) new ReverbView(p); panels.add(q); addAndMakeVisible(q); q->setBounds(w.x, w.y, w.w, w.h); }
@@ -315,6 +372,7 @@ struct NavTab final : Button {
     void paintButton(Graphics& g, bool over, bool) override {
         const bool on = getToggleState(); const Colour c = on ? shared.tint : Colour(0xffd6d3cb).withAlpha(over ? .95f : .6f); const float x = (float) getWidth() * .5f, y = 21; g.setColour(c); const PathStrokeType st(1.9f, PathStrokeType::curved, PathStrokeType::rounded); Path p;
         if (icon == 0) { p.addRoundedRectangle(x - 9, y - 13, 18, 26, 3); p.addEllipse(x - 5, y - 8, 4, 4); p.addEllipse(x + 1, y - 8, 4, 4); p.addEllipse(x - 3.5f, y + 3, 7, 7); } else if (icon == 1) { p.addRoundedRectangle(x - 18, y - 9, 36, 20, 3); p.startNewSubPath(x - 18, y + 3); p.lineTo(x + 18, y + 3); for (int k = -2; k <= 2; ++k) p.addEllipse(x + (float) k * 6 - 1, y + 6, 2, 2); p.startNewSubPath(x - 6, y - 9); p.quadraticTo(x, y - 15, x + 6, y - 9); }
+        else if (icon == 3) { const float h[] = { -4, 5, -1 }; for (int k = 0; k < 3; ++k) { const float bx = x + (float) (k - 1) * 11; p.startNewSubPath(bx, y - 13); p.lineTo(bx, y + h[k] - 3); p.addEllipse(bx - 3, y + h[k] - 3, 6, 6); p.startNewSubPath(bx, y + h[k] + 3); p.lineTo(bx, y + 13); } }
         else if (icon == 2) { p.addRoundedRectangle(x - 13, y - 13, 26, 26, 3); p.addEllipse(x - 9, y - 9, 18, 18); p.addEllipse(x - 3, y - 3, 6, 6); } else { for (int k = -1; k <= 1; ++k) { p.addRoundedRectangle(x - 17, y + (float) k * 9 - 3.5f, 34, 7, 1.5f); p.startNewSubPath(x + 6, y + (float) k * 9); p.lineTo(x + 12, y + (float) k * 9); } }
         g.strokePath(p, st); g.setFont(semi(14)); g.drawText(getButtonText(), 0, 38, getWidth(), 16, Justification::centred); if (on) { glow(g, { x, 60 }, 34, c, .3f); g.fillRoundedRectangle(x - 20, 58, 40, 2.5f, 1); }
     }
@@ -326,22 +384,25 @@ public:
     explicit RackView(RackProcessor& p) : proc(p), tuner(p) {
         shared.strip[0].strip = ASSET(knobA_png); shared.strip[1].strip = ASSET(knobB_png); shared.strip[2].strip = ASSET(knobD_png); shared.off = Sprite(ASSET(btn_off_png)); shared.on[0] = Sprite(ASSET(btn_amber_png)); shared.on[1] = Sprite(ASSET(btn_green_png)); shared.on[2] = Sprite(ASSET(btn_red_png)); shared.on[3] = Sprite(ASSET(btn_blue_png)); shared.hover = [this](Slider* k, int dy) { hover(k, dy); };
         setLookAndFeel(&*shared.skin); setSize(layout::W, layout::H); setOpaque(true);
-        auto* a = new AmpPage(p, shared); auto* c = new CabPage(p, shared); auto* f = new FxPage(p, shared); pages.add(new PedalPage(p, shared)); pages.add(a); pages.add(c); pages.add(f); a->onTint = [this] { retint(); }; c->onLoadIR = [this] { chooseIR(); }; f->onTap = [this] { tap(); };
-        const char* nm[] = { "PEDALS", "AMP", "CAB", "RACK FX" }; for (int i = 0; i < 4; ++i) { addChildComponent(pages[i]); pages[i]->setBounds(getLocalBounds()); pages[i]->setInterceptsMouseClicks(true, true); auto* t = tabs.add(new NavTab(nm[i], i, shared)); addAndMakeVisible(t); t->setBounds(500 + i * 100, 4, 100, 64); t->onClick = [this, i] { show(i); }; }
+        auto* a = new AmpPage(p, shared); auto* c = new CabPage(p, shared); auto* f = new FxPage(p, shared); pages.add(new PedalPage(p, shared)); pages.add(a); pages.add(c); pages.add(new EqPage(p, shared)); pages.add(f); a->onTint = [this] { retint(); }; c->onLoadIR = [this] { chooseIR(); }; f->onTap = [this] { tap(); };
+        const char* nm[] = { "PEDALS", "AMP", "CAB", "EQ", "RACK FX" }; for (int i = 0; i < 5; ++i) { addChildComponent(pages[i]); pages[i]->setBounds(getLocalBounds()); pages[i]->setInterceptsMouseClicks(true, true); auto* t = tabs.add(new NavTab(nm[i], i, shared)); addAndMakeVisible(t); t->setBounds(450 + i * 100, 4, 100, 64); t->onClick = [this, i] { show(i); }; }
         for (auto k : { std::tuple<const char*, const char*, int> { "inGain", "INPUT", 112 }, { "gateThr", "GATE", 232 }, { "outGain", "OUTPUT", 1288 } }) { auto* q = knobs.add(new Knob(p, shared, std::get<0>(k), std::get<1>(k), 34, Knob::flat)); addAndMakeVisible(q); q->place(std::get<2>(k), 93); }
         for (auto* b : { &prev, &next, &name, &save, &tune }) addAndMakeVisible(b); name.size = 21; prev.setBounds(462, 90, 38, 38); name.setBounds(506, 90, 388, 38); next.setBounds(900, 90, 38, 38); save.setBounds(950, 92, 66, 34); tune.bind(p, "tuner"); tune.setBounds(1024, 92, 76, 34); addAndMakeVisible(gate); gate.setBounds(276, 75, 34, 34); gate.setTitle("Gate on"); gate.onState = [this](bool o) { knobs[1]->setEnabled(o); }; gate.bind(p, "gateOn");
         prev.onClick = [this] { proc.stepPreset(-1); }; next.onClick = [this] { proc.stepPreset(1); }; name.onClick = [this] { menu(); }; save.onClick = [this] { savePreset(); };
+        for (auto* b : { &undo, &redo, &slotA, &slotB, &copy }) addAndMakeVisible(b); undo.setBounds(1006, 17, 38, 34); redo.setBounds(1048, 17, 38, 34); slotA.setBounds(1106, 17, 34, 34); slotB.setBounds(1142, 17, 34, 34); copy.setBounds(1182, 17, 72, 34); undo.setTooltip("Undo"); redo.setTooltip("Redo"); slotA.setTooltip("Tone A"); slotB.setTooltip("Tone B: starts as a copy of A, then change anything and compare");
+        undo.onClick = [this] { proc.undo(); }; redo.onClick = [this] { proc.redo(); }; slotA.onClick = [this] { proc.selectSlot(0); sync(); }; slotB.onClick = [this] { proc.selectSlot(1); sync(); }; copy.onClick = [this] { proc.copyToOtherSlot(); }; sync();
         for (auto* m : { &inM, &outM }) { addAndMakeVisible(m); } inM.setBounds(48, 72, 7, 66); outM.setBounds(1345, 72, 7, 66);
         addChildComponent(tuner); tuner.setBounds(440, 158, 520, 226); addChildComponent(bubble); bubble.setInterceptsMouseClicks(false, false); show((int) p.apvts.state.getProperty("page", 1)); retint(); startTimerHz(30);
     }
     ~RackView() override { stopTimer(); setLookAndFeel(nullptr); }
-    void show(int i) { page = jlimit(0, 3, i); for (int k = 0; k < 4; ++k) { pages[k]->setVisible(k == page); tabs[k]->setToggleState(k == page, dontSendNotification); tabs[k]->repaint(); } proc.apvts.state.setProperty("page", page, nullptr); hover(nullptr, 0); }
-    void paint(Graphics& g) override { g.setGradientFill(ColourGradient(Colour(0xff16171a), 0, 0, Colour(0xff1c1e22), 0, 150, false)); g.fillRect(0, 0, layout::W, 150); g.setColour(Colours::black.withAlpha(.35f)); g.fillRect(0, 0, layout::W, 68); g.setFont(script(36)); g.setColour(Colour(0xffe0b566)); g.drawText("Session Rack", 40, 10, 260, 46, Justification::centredLeft); g.setFont(semi(14)); g.setColour(Colour(0xff777a82)); g.drawText("v2.0", 1260, 22, 100, 24, Justification::centredRight); }
+    void show(int i) { page = jlimit(0, 4, i); for (int k = 0; k < 5; ++k) { pages[k]->setVisible(k == page); tabs[k]->setToggleState(k == page, dontSendNotification); tabs[k]->repaint(); } proc.apvts.state.setProperty("page", page, nullptr); hover(nullptr, 0); }
+    void paint(Graphics& g) override { g.setGradientFill(ColourGradient(Colour(0xff16171a), 0, 0, Colour(0xff1c1e22), 0, 150, false)); g.fillRect(0, 0, layout::W, 150); g.setColour(Colours::black.withAlpha(.35f)); g.fillRect(0, 0, layout::W, 68); g.setFont(script(36)); g.setColour(Colour(0xffe0b566)); g.drawText("Session Rack", 40, 10, 260, 46, Justification::centredLeft); g.setFont(semi(14)); g.setColour(Colour(0xff777a82)); g.drawText("v" JucePlugin_VersionString, 1260, 22, 100, 24, Justification::centredRight); }
     void step() { timerCallback(); }
 private:
-    void retint() { for (auto* b : { &tune }) b->tint = shared.tint; gate.tint = shared.tint; if (auto* c = dynamic_cast<CabPage*>(pages[2])) { for (auto* b : std::initializer_list<FlatButton*> { &c->phase, &c->user, &c->cabOn, &c->power[0], &c->power[1] }) b->tint = shared.tint; } repaint(); }
+    void sync() { undo.setEnabled(proc.canUndo()); redo.setEnabled(proc.canRedo()); const int s = proc.activeSlot(); if (slotA.active != (s == 0) || slotB.active != (s == 1)) { slotA.active = s == 0; slotB.active = s == 1; slotA.repaint(); slotB.repaint(); } const String t = s ? "B > A" : "A > B"; if (copy.getButtonText() != t) { copy.setButtonText(t); copy.setTooltip(s ? "Copy tone B over tone A" : "Copy tone A over tone B"); } }
+    void retint() { for (auto* b : { &tune, &slotA, &slotB }) b->tint = shared.tint; gate.tint = shared.tint; if (auto* c = dynamic_cast<CabPage*>(pages[2])) { for (auto* b : std::initializer_list<FlatButton*> { &c->phase, &c->user, &c->cabOn, &c->power[0], &c->power[1] }) b->tint = shared.tint; } repaint(); }
     void timerCallback() override {
-        if (pages[page]->isVisible()) pages[page]->tick(); inM.push(proc.tele.in); outM.push(proc.tele.out); const auto n = proc.presetName(); if (n != name.getButtonText()) name.setButtonText(n);
+        if (pages[page]->isVisible()) pages[page]->tick(); sync(); inM.push(proc.tele.in); outM.push(proc.tele.out); const auto n = proc.presetName(); if (n != name.getButtonText()) name.setButtonText(n);
         const bool t = tune.active; if (t != tuner.isVisible()) { tuner.setVisible(t); tuner.toFront(false); } if (t) tuner.tick();
         if (hot != nullptr) { const auto s = hot->getTextFromValue(hot->getValue()); if (s != bubble.text) { bubble.text = s; bubble.repaint(); } }
     }
@@ -352,11 +413,11 @@ private:
         Component::SafePointer<RackView> safe(this); m.showMenuAsync(PopupMenu::Options().withTargetComponent(name).withMinimumWidth(300), [safe, files](int r) { if (safe == nullptr || r == 0) return; if (r >= 1000) safe->proc.loadPreset(files[r - 1000]); else safe->proc.loadFactory(r - 1); });
     }
     void savePreset() { RackProcessor::presetFolder().createDirectory(); chooser = std::make_unique<FileChooser>("Save preset", RackProcessor::presetFolder().getChildFile("My Tone.srpreset"), "*.srpreset"); chooser->launchAsync(FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::warnAboutOverwriting, [this](const FileChooser& c) { if (c.getResult() != File()) proc.savePreset(c.getResult().withFileExtension("srpreset")); }); }
-    void chooseIR() { chooser = std::make_unique<FileChooser>("Load a cabinet impulse response", File(), "*.wav;*.aif;*.aiff;*.flac"); chooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this](const FileChooser& c) { if (c.getResult() != File() && proc.loadUserIR(c.getResult())) proc.apvts.getParameter("userIR")->setValueNotifyingHost(1.f); }); }
+    void chooseIR() { chooser = std::make_unique<FileChooser>("Load a cabinet impulse response", File(), "*.wav;*.aif;*.aiff;*.flac"); chooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this](const FileChooser& c) { proc.edit([&] { if (c.getResult() != File() && proc.loadUserIR(c.getResult())) proc.apvts.getParameter("userIR")->setValueNotifyingHost(1.f); }); }); }
     void tap() { const double t = Time::getMillisecondCounterHiRes(); if (t - lastTap < 2000 && t - lastTap > 150) { taps.add(t - lastTap); if (taps.size() > 4) taps.remove(0); double s = 0; for (auto v : taps) s += v; proc.setTapTempo(jmin(1500.0, s / taps.size())); } else taps.clear(); lastTap = t; }
     struct Bubble final : Component { String text; void paint(Graphics& g) override { const auto r = getLocalBounds().toFloat().reduced(.5f); g.setColour(Colour(0xf5101012)); g.fillRoundedRectangle(r, 5); g.setColour(Colour(0xffd9ad5e)); g.drawRoundedRectangle(r, 5, 1); g.setFont(semi(17)); g.setColour(Colour(0xfffff2d8)); g.drawText(text, r, Justification::centred, false); } } bubble;
 
-    RackProcessor& proc; Shared shared; OwnedArray<Page> pages; OwnedArray<NavTab> tabs; OwnedArray<Knob> knobs; LevelMeter inM, outM; FlatButton prev { "<" }, next { ">" }, name { "" }, save { "SAVE" }, tune { "TUNER" }; Power gate; TunerView tuner; Component::SafePointer<Slider> hot; std::unique_ptr<FileChooser> chooser; double lastTap = 0; Array<double> taps; int page = 1;
+    RackProcessor& proc; Shared shared; OwnedArray<Page> pages; OwnedArray<NavTab> tabs; OwnedArray<Knob> knobs; LevelMeter inM, outM; FlatButton prev { "<" }, next { ">" }, name { "" }, save { "SAVE" }, tune { "TUNER" }, undo { "undo" }, redo { "redo" }, slotA { "A" }, slotB { "B" }, copy { "A > B" }; Power gate; TunerView tuner; Component::SafePointer<Slider> hot; std::unique_ptr<FileChooser> chooser; double lastTap = 0; Array<double> taps; int page = 1;
 };
 
 RackEditor::RackEditor(RackProcessor& p) : AudioProcessorEditor(p), proc(p), view(std::make_unique<RackView>(p)) {

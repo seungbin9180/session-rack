@@ -3,6 +3,9 @@
 #include "Layout.h"
 using APVTS = juce::AudioProcessorValueTreeState;
 
+const char* const RackProcessor::eqIds[dsp::eqBands] = { "eq1", "eq2", "eq3", "eq4", "eq5", "eq6", "eq7", "eq8" };
+static const auto& eqIds = RackProcessor::eqIds;
+
 static APVTS::ParameterLayout makeLayout() {
     APVTS::ParameterLayout l;
     auto knob = [&](const char* id, const char* name, float def) {
@@ -30,6 +33,7 @@ static APVTS::ParameterLayout makeLayout() {
     sw("micBOn", "Mic B On", false); choice("micBType", "Mic B Type", micNames, 1); knob("micBPos", "Mic B Position", 5); knob("micBDist", "Mic B Distance", 1); unit("micBLvl", "Mic B Level", -24, 12, -6, 0, " dB", 1); unit("micBPan", "Mic B Pan", -100, 100, 0, 0, "", 0); sw("micBPhase", "Mic B Phase", false);
      knob("cabRoom", "Cab Room", 1.5f); sw("userIR", "User IR", false);
     unit("loCut", "Low Cut", 20, 400, 100, 80, " Hz", 0); unit("hiCut", "High Cut", 2000, 20000, 8000, 12000, " Hz", 0);
+    sw("eqOn", "EQ On", false); for (int i = 0; i < dsp::eqBands; ++i) { const double f = dsp::eqFreq[i]; unit(eqIds[i], ("EQ " + (f < 1000 ? juce::String((int) f) + " Hz" : juce::String(f / 1000, f == 1250 ? 2 : f == 2500 ? 1 : 0) + " kHz")).toRawUTF8(), -12, 12, 0, 0, " dB", 1); }
     sw("choOn", "Chorus On", true); choice("choMode", "Chorus Mode", { "1", "2", "3", "4" }, 1); knob("choRate", "Chorus Rate", 3.4f); knob("choDepth", "Chorus Depth", 4.4f); knob("choMix", "Chorus Mix", 5);
     sw("dlyOn", "Delay On", true); sw("dlySync", "Delay Sync", false); unit("dlyTimeL", "Delay Time L", 10, 1500, 350, 380, " ms", 0); unit("dlyTimeR", "Delay Time R", 10, 1500, 350, 285, " ms", 0);
     knob("dlyFb", "Delay Feedback", 2.6f); knob("dlyMod", "Delay Mod", 2.4f); knob("dlyTone", "Delay Tone", 5); knob("dlyMix", "Delay Mix", 2.6f);
@@ -41,7 +45,7 @@ RackProcessor::RackProcessor()
     : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo()).withOutput("Output", juce::AudioChannelSet::stereo())),
       apvts(*this, nullptr, "SessionRack", makeLayout()) {
     for (auto* p : getParameters()) if (auto* q = dynamic_cast<juce::AudioProcessorParameterWithID*>(p)) raw[q->paramID.toStdString()] = apvts.getRawParameterValue(q->paramID);
-    startTimerHz(20);
+    addListener(&gestures); startTimerHz(20);
 }
 
 bool RackProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
@@ -54,7 +58,7 @@ void RackProcessor::prepareToPlay(double rate, int block) {
     const size_t order = fs > 100000 ? 1 : fs > 50000 ? 1 : 2; // 4x at 44.1/48k, 2x above
     os = std::make_unique<juce::dsp::Oversampling<float>>(1, order, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
     os->initProcessing((size_t) block); const double fo = fs * (double) (1 << order);
-    gate.prepare(fs); comp.prepare(fs); drive.prepare(fo); amp.prepare(fo); chorus.prepare(fs); delay.prepare(fs); reverb.prepare(fs);
+    gate.prepare(fs); comp.prepare(fs); drive.prepare(fo); amp.prepare(fo); eq.prepare(fs); chorus.prepare(fs); delay.prepare(fs); reverb.prepare(fs);
     for (int c = 0; c < 2; ++c) { lo[c].reset(); hi[c].reset(); } loFirst.reset(); outDcL.set(fs, 8); outDcR.set(fs, 8); outDcL.reset(); outDcR.reset();
     for (int i = 0; i < sCount; ++i) sm[(size_t) i].prepare(i == sBoost || i == sDrv ? fo : fs, i == sGate || i == sTuner ? 8 : 18);
     mono.setSize(1, block); wet.setSize(2, block);
@@ -83,6 +87,7 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
     for (int c = 0; c < 2; ++c) { lo[c].pass(fs, get("loCut"), .707, true); hi[c].pass(fs, get("hiCut"), .707, false); }
     const auto s = [this](S i, double v) { sm[(size_t) i].set(v); }; const auto on = [this](const char* id) { return get(id) > .5f ? 1.0 : 0.0; };
     s(sIn, dsp::dB(get("inGain"))); s(sOut, dsp::dB(get("outGain"))); s(sGate, on("gateOn")); s(sComp, on("compOn")); s(sBoost, on("boostOn")); s(sBoostG, 0); s(sDrv, on("drvOn")); s(sCab, on("cabOn"));
+    s(sEq, on("eqOn")); for (int i = 0; i < dsp::eqBands; ++i) eq.g[(size_t) i].set(get(eqIds[i]));
     s(sCho, on("choOn")); s(sChoMix, get("choMix") * .1); s(sDly, on("dlyOn")); s(sDlyMix, std::pow(get("dlyMix") * .1, 1.3)); s(sFb, get("dlyFb") * .095); s(sRev, on("revOn") * std::pow(get("revMix") * .1, 1.4) * 1.3); s(sTuner, on("tuner"));
     double tl = get("dlyTimeL"), tr = get("dlyTimeR");
     if (get("dlySync") > .5f) { tl = divisions()[(size_t) nearestDivision(tl, bpm)].beats * 60000 / bpm; tr = divisions()[(size_t) nearestDivision(tr, bpm)].beats * 60000 / bpm; }
@@ -94,7 +99,7 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
     for (int off = 0; off < total; off += maxB) {
         const int n = juce::jmin(maxB, total - off); float* x = mono.getWritePointer(0);
         const float* i0 = buf.getReadPointer(0, off); const float* i1 = nin > 1 ? buf.getReadPointer(1, off) : i0;
-        int w = tele.pos.load(std::memory_order_relaxed);
+        int w = tele.pos.load(std::memory_order_relaxed), wp = tele.postPos.load(std::memory_order_relaxed);
         for (int i = 0; i < n; ++i) {
             double v = .5 * (i0[i] + i1[i]) * sm[sIn].next(); if (! std::isfinite(v)) v = 0; pin = std::max(pin, (float) std::abs(v));
             tele.ring[(size_t) w].store((float) v, std::memory_order_relaxed); w = (w + 1) & 8191;
@@ -115,6 +120,8 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
         const float *wl = wet.getReadPointer(0), *wr = wet.getReadPointer(1); float* o0 = buf.getWritePointer(0, off); float* o1 = nout > 1 ? buf.getWritePointer(1, off) : nullptr;
         for (int i = 0; i < n; ++i) {
             const double c = sm[sCab].next(), fl = hi[0].process(lo[0].process(wl[i])), fr = hi[1].process(lo[1].process(wr[i])); double L = x[i] + c * (fl - x[i]), R = x[i] + c * (fr - x[i]);
+            const double e = sm[sEq].next(); if (e > 1e-6) { double el = L, er = R; eq.process(el, er); L += e * (el - L); R += e * (er - R); } else if (! eq.stale) eq.reset();
+            tele.post[(size_t) wp].store((float) (.5 * (L + R)), std::memory_order_relaxed); wp = (wp + 1) & 8191;
             const double ch = sm[sCho].next() * sm[sChoMix].next(); chorus.process(L, R, cm, cr, cd, ch);
             const double dOn = sm[sDly].next(); { double dL = L * dOn, dR = R * dOn; const double sL = dL, sR = dR; delay.process(dL, dR, sm[sFb].next(), dm, sm[sDlyMix].next()); L += dL - sL; R += dR - sR; }
             reverb.process(L, R, sm[sRev].next());
@@ -123,6 +130,7 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
             auto ceil = [](double v) { const double a = std::abs(v), t = .85; return a <= t ? v : std::copysign(t + (1 - t) * std::tanh((a - t) / (1 - t)), v); }; L = ceil(L); R = ceil(R);
             if (o1) { o0[i] = (float) L; o1[i] = (float) R; } else o0[i] = (float) (.5 * (L + R)); pout = std::max(pout, (float) std::max(std::abs(L), std::abs(R)));
         }
+        tele.postPos.store(wp, std::memory_order_release);
     }
     for (int c = nout; c < buf.getNumChannels(); ++c) buf.clear(c, 0, total);
     auto hold = [total, this](std::atomic<float>& a, float v) { a = std::max(v, a.load() * (float) std::exp(-total / (fs * .25))); };
@@ -155,17 +163,18 @@ juce::String RackProcessor::irName() const { const juce::ScopedLock sl(irLock); 
 void RackProcessor::setTapTempo(double ms) {
     tapBpm = juce::jlimit(30.0, 300.0, 60000 / ms);
     auto put = [this](const char* id, double v) { auto* p = apvts.getParameter(id); p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float) v)); p->endChangeGesture(); };
-    put("dlyTimeL", ms); put("dlyTimeR", ms * .75);
+    edit([&] { put("dlyTimeL", ms); put("dlyTimeR", ms * .75); });
 }
 
 void RackProcessor::loadFactory(int index) {
+    beginEdit();
     const auto& all = factoryPresets(); const auto& p = all[(size_t) juce::jlimit(0, (int) all.size() - 1, index)];
     for (auto* q : getParameters()) if (auto* r = dynamic_cast<juce::RangedAudioParameter*>(q)) {
         if (r->paramID == "inGain" || r->paramID == "outGain" || r->paramID == "tuner" || r->paramID == "userIR" || r->paramID == "gateThr" || r->paramID == "gateOn") continue; // stay as the player set them
         float v = r->getDefaultValue(); for (auto& kv : p.v) if (r->paramID == kv.first) v = r->convertTo0to1(kv.second);
         r->setValueNotifyingHost(v);
     }
-    apvts.state.setProperty("preset", p.name, nullptr);
+    apvts.state.setProperty("preset", p.name, nullptr); endEdit();
 }
 void RackProcessor::stepPreset(int delta) {
     juce::StringArray names; for (auto& p : factoryPresets()) names.add(p.name); const int nf = names.size(); const auto files = userPresets(); for (auto& f : files) names.add(f.getFileNameWithoutExtension());
@@ -175,19 +184,81 @@ juce::File RackProcessor::presetFolder() { return juce::File::getSpecialLocation
 juce::Array<juce::File> RackProcessor::userPresets() { auto a = presetFolder().findChildFiles(juce::File::findFiles, false, "*.srpreset"); a.sort(); return a; }
 bool RackProcessor::savePreset(const juce::File& f) { f.getParentDirectory().createDirectory(); apvts.state.setProperty("preset", f.getFileNameWithoutExtension(), nullptr); if (auto x = apvts.copyState().createXml()) return x->writeTo(f); return false; }
 bool RackProcessor::loadPreset(const juce::File& f) {
-    auto x = juce::parseXML(f); if (x == nullptr || ! x->hasTagName(apvts.state.getType())) return false; juce::MemoryBlock m; copyXmlToBinary(*x, m); setStateInformation(m.getData(), (int) m.getSize());
-    apvts.state.setProperty("preset", f.getFileNameWithoutExtension(), nullptr); return true;
+    auto x = juce::parseXML(f); if (x == nullptr || ! x->hasTagName(apvts.state.getType())) return false;
+    for (auto* view : { "page", "width" }) if (apvts.state.hasProperty(view)) x->setAttribute(view, apvts.state[view].toString()); // a tone should not move the window
+    edit([&] { applyState(*x); apvts.state.setProperty("preset", f.getFileNameWithoutExtension(), nullptr); }); return true;
 }
-void RackProcessor::getStateInformation(juce::MemoryBlock& m) { if (auto x = apvts.copyState().createXml()) copyXmlToBinary(*x, m); }
+void RackProcessor::getStateInformation(juce::MemoryBlock& m) {
+    auto x = apvts.copyState().createXml(); if (x == nullptr) return;
+    Snapshot o; int active; { const juce::ScopedLock sl(toneLock); o = slots[1 - slot]; active = slot; }
+    if (o.valid) { // the tone waiting in the other A/B slot
+        auto* e = x->createNewChildElement("OTHER_SLOT"); e->setAttribute("active", active); e->setAttribute("preset", o.preset); e->setAttribute("irPath", o.ir); const auto& ps = getParameters();
+        for (int i = 0; i < ps.size(); ++i) if (auto* q = dynamic_cast<juce::RangedAudioParameter*>(ps[i])) { auto* c = e->createNewChildElement("P"); c->setAttribute("id", q->paramID); c->setAttribute("value", q->convertFrom0to1(o.values[(size_t) i])); }
+    }
+    copyXmlToBinary(*x, m);
+}
 // 1.0 had three channels instead of amp models: map them onto the closest amp.
 void RackProcessor::migrate(juce::XmlElement& x) const {
     if (x.getChildByAttribute("id", "ampModel") != nullptr) return;
     if (auto* c = x.getChildByAttribute("id", "channel")) { const int old = juce::roundToInt(c->getDoubleAttribute("value")); auto* n = x.createNewChildElement(c->getTagName()); n->setAttribute("id", "ampModel"); n->setAttribute("value", old == 0 ? 0 : old == 1 ? 3 : 5); }
 }
+bool RackProcessor::applyState(juce::XmlElement& x) {
+    if (! x.hasTagName(apvts.state.getType())) return false;
+    migrate(x);
+    // JUCE leaves a parameter alone when the file does not mention it, so tones from older versions would inherit whatever is dialled in now.
+    for (auto* q : getParameters()) if (auto* r = dynamic_cast<juce::RangedAudioParameter*>(q)) if (x.getChildByAttribute("id", r->paramID) == nullptr) { auto* c = x.createNewChildElement("PARAM"); c->setAttribute("id", r->paramID); c->setAttribute("value", r->convertFrom0to1(r->getDefaultValue())); }
+    apvts.replaceState(juce::ValueTree::fromXml(x)); setIr(apvts.state.getProperty("irPath").toString()); return true;
+}
 void RackProcessor::setStateInformation(const void* d, int n) {
     auto x = getXmlFromBinary(d, n); if (x == nullptr || ! x->hasTagName(apvts.state.getType())) return;
-    migrate(*x); apvts.replaceState(juce::ValueTree::fromXml(*x)); const auto path = apvts.state.getProperty("irPath").toString();
+    Snapshot other; int active = 0;
+    if (auto* e = x->getChildByName("OTHER_SLOT")) {
+        active = juce::jlimit(0, 1, e->getIntAttribute("active")); other.preset = e->getStringAttribute("preset"); other.ir = e->getStringAttribute("irPath"); other.valid = true;
+        for (auto* q : getParameters()) { auto* r = dynamic_cast<juce::RangedAudioParameter*>(q); auto* c = r != nullptr ? e->getChildByAttribute("id", r->paramID) : nullptr; other.values.push_back(c != nullptr ? r->convertTo0to1((float) c->getDoubleAttribute("value")) : q->getDefaultValue()); }
+        x->removeChildElement(e, true);
+    }
+    applyState(*x); const juce::ScopedLock sl(toneLock); slot = active; slots[1 - slot] = other; resetHistory();
+}
+
+// ---- undo and A/B compare (message thread)
+RackProcessor::Snapshot RackProcessor::take() const { Snapshot s; for (auto* p : getParameters()) s.values.push_back(p->getValue()); s.preset = presetName(); s.ir = apvts.state.getProperty("irPath").toString(); s.valid = true; return s; }
+void RackProcessor::setIr(const juce::String& path) {
+    if (path == irPath()) return;
     if (path.isNotEmpty() && juce::File::isAbsolutePath(path)) loadUserIR(juce::File(path));
 }
-juce::AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor(*this); }
+void RackProcessor::apply(const Snapshot& s) {
+    const auto& ps = getParameters(); const int tuner = apvts.getParameter("tuner")->getParameterIndex();
+    for (int i = 0; i < ps.size(); ++i) if (i != tuner && ! juce::exactlyEqual(ps[i]->getValue(), s.values[(size_t) i])) ps[i]->setValueNotifyingHost(s.values[(size_t) i]);
+    apvts.state.setProperty("preset", s.preset, nullptr); setIr(s.ir);
+}
+void RackProcessor::beginEdit() { if (depth++ == 0) before = take(); }
+void RackProcessor::endEdit() {
+    if (depth == 0 || --depth > 0) return;
+    const auto now = take(); Edit e; e.preset[0] = before.preset; e.preset[1] = now.preset; e.ir[0] = before.ir; e.ir[1] = now.ir; e.time = juce::Time::getMillisecondCounter();
+    const int tuner = apvts.getParameter("tuner")->getParameterIndex();
+    for (int i = 0; i < (int) now.values.size(); ++i) if (i != tuner && ! juce::exactlyEqual(before.values[(size_t) i], now.values[(size_t) i])) e.params.emplace_back(i, before.values[(size_t) i], now.values[(size_t) i]);
+    if (e.params.empty() && e.preset[0] == e.preset[1] && e.ir[0] == e.ir[1]) return;
+    const juce::ScopedLock sl(toneLock); auto& h = history[slot]; h.redo.clear();
+    // Wheel clicks on one knob arrive as separate gestures: fold them into one step.
+    if (! h.undo.empty() && e.params.size() == 1 && e.preset[0] == e.preset[1] && e.ir[0] == e.ir[1]) {
+        auto& l = h.undo.back(); if (l.params.size() == 1 && l.preset[0] == l.preset[1] && l.ir[0] == l.ir[1] && std::get<0>(l.params[0]) == std::get<0>(e.params[0]) && e.time - l.time < 500) { std::get<2>(l.params[0]) = std::get<2>(e.params[0]); l.time = e.time; return; }
+    }
+    h.undo.push_back(std::move(e)); if (h.undo.size() > 100) h.undo.erase(h.undo.begin());
+}
+void RackProcessor::edit(const std::function<void()>& f) { beginEdit(); f(); endEdit(); }
+void RackProcessor::travel(bool forward) {
+    if (depth > 0) return; Edit e;
+    { const juce::ScopedLock sl(toneLock); auto& h = history[slot]; auto &from = forward ? h.redo : h.undo, &to = forward ? h.undo : h.redo; if (from.empty()) return; e = std::move(from.back()); from.pop_back(); e.time = 0; to.push_back(e); }
+    const auto& ps = getParameters();
+    for (auto& [i, a, b] : e.params) ps[i]->setValueNotifyingHost(forward ? b : a);
+    apvts.state.setProperty("preset", e.preset[forward], nullptr); setIr(e.ir[forward]);
+}
+void RackProcessor::selectSlot(int s) {
+    if (s == slot || depth > 0) return;
+    const auto now = take(); Snapshot next; { const juce::ScopedLock sl(toneLock); slots[slot] = now; slot = s; next = slots[slot]; } if (next.valid) apply(next); // an empty slot starts as a copy of the current tone
+}
+void RackProcessor::copyToOtherSlot() { const auto now = take(); const juce::ScopedLock sl(toneLock); slots[1 - slot] = now; history[1 - slot] = {}; }
+void RackProcessor::resetHistory() { history[0] = history[1] = {}; depth = 0; }
+
+juce::AudioProcessorEditor* RackProcessor::createEditor() { closeGestures(); return new RackEditor(*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new RackProcessor(); }
