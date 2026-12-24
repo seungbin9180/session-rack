@@ -176,7 +176,8 @@ struct Panel : Component { // animated window in a rack unit
     void put(const char* id, float v) const { auto* p = proc.apvts.getParameter(id); p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1(v)); p->endChangeGesture(); }
     std::vector<const char*> watch; float seen = -1; // parameters this display shows
     virtual bool moving() { return false; }
-    virtual void tick() { float h = 0; int i = 0; for (auto* id : watch) h += val(id) * (1.f + .618f * (float) ++i); if (moving() || ! approximatelyEqual(h, seen)) { seen = h; repaint(); } }
+    virtual void tick() { float h = 0; int i = 0; for (auto* id : watch) h += val(id) * (1.f + .618f * (float) ++i); stale |= moving(); if (! approximatelyEqual(h, seen)) { seen = h; stale = beat = true; } beat = ! beat; if (stale && ! beat) { stale = false; repaint(); } } // knobs answer at once, animation runs at 15 pictures a second
+    bool stale = false, beat = false;
 };
 
 struct ChorusScope final : Panel {
@@ -422,10 +423,11 @@ struct EqPage final : Page {
     static double fFor(float x) { return 45 * std::pow(18000.0 / 45, (x - left) / width); }
     static float yFor(double db) { return (float) top + Band::yFor(db); }
     void visibilityChanged() override { std::fill(smooth.begin(), smooth.end(), -120.f); }
-    void tick() override { // the spectrum of what the EQ puts out
-        const int p = proc.tele.postPos.load(std::memory_order_acquire); std::vector<float> d(size * 2, 0.f); for (int i = 0; i < size; ++i) d[(size_t) i] = proc.tele.post[(size_t) ((p + 8192 - size + i) & 8191)].load(std::memory_order_relaxed);
-        window.multiplyWithWindowingTable(d.data(), size); fft.performFrequencyOnlyForwardTransform(d.data(), true); for (int i = 0; i < size / 2; ++i) { const float v = Decibels::gainToDecibels(d[(size_t) i] * 2 / size, -120.f); auto& s = smooth[(size_t) i]; s = v > s ? s + .6f * (v - s) : jmax(v, s - 1.4f); }
-        repaint(left, top, width, 440);
+    void tick() override { // the spectrum of what the EQ puts out, 15 pictures a second; the curve follows a fader at once
+        float h = power.active ? 1.f : 0.f; int i0 = 1; for (auto* b : bands) h += (float) b->getValue() * (1.f + .618f * (float) i0++); const bool moved = ! approximatelyEqual(h, seen); seen = h; beat = ! beat; if (beat) { if (moved) repaint(left, top, width, 440); return; }
+        const int p = proc.tele.postPos.load(std::memory_order_acquire); bool loud = false; std::vector<float> d(size * 2, 0.f); for (int i = 0; i < size; ++i) d[(size_t) i] = proc.tele.post[(size_t) ((p + 8192 - size + i) & 8191)].load(std::memory_order_relaxed);
+        window.multiplyWithWindowingTable(d.data(), size); fft.performFrequencyOnlyForwardTransform(d.data(), true); for (int i = 0; i < size / 2; ++i) { const float v = Decibels::gainToDecibels(d[(size_t) i] * 2 / size, -120.f); auto& s = smooth[(size_t) i]; s = v > s ? s + .84f * (v - s) : jmax(v, s - 2.8f); loud |= s > -100; }
+        if (loud || heard || moved) repaint(left, top, width, 440); heard = loud;
     }
     void paint(Graphics& g) override {
         const float a = power.active ? 1.f : .3f;
@@ -439,7 +441,7 @@ struct EqPage final : Page {
         ::dsp::Biquad f[::dsp::eqBands]; for (int i = 0; i < ::dsp::eqBands; ++i) f[i].peak(sr, ::dsp::eqFreq[i], ::dsp::eqQ, bands[i]->getValue()); Path c; for (float x = x0; x <= x1; x += 4) { double m = 1; for (auto& b : f) m *= b.magnitude(sr, jmin(fFor(x), sr * .49)); const Point<float> q(x, yFor(20 * std::log10(m))); if (x <= x0) c.startNewSubPath(q); else c.lineTo(q); }
         g.setColour(shared.tint.withAlpha(.16f * a)); g.strokePath(c, PathStrokeType(8, PathStrokeType::curved)); g.setColour(shared.tint.withAlpha(a)); g.strokePath(c, PathStrokeType(2.4f, PathStrokeType::curved)); g.restoreState();
     }
-    enum { size = 4096 }; Still still { true }; RackProcessor& proc; Shared& shared; OwnedArray<Band> bands; OwnedArray<FlatButton> shapes; Power power; std::vector<float> smooth; juce::dsp::FFT fft { 12 }; juce::dsp::WindowingFunction<float> window { (size_t) size, juce::dsp::WindowingFunction<float>::hann };
+    enum { size = 4096 }; Still still { true }; float seen = -1; bool beat = false, heard = true; RackProcessor& proc; Shared& shared; OwnedArray<Band> bands; OwnedArray<FlatButton> shapes; Power power; std::vector<float> smooth; juce::dsp::FFT fft { 12 }; juce::dsp::WindowingFunction<float> window { (size_t) size, juce::dsp::WindowingFunction<float>::hann };
 };
 
 // Displays of the newer rack units.
@@ -467,7 +469,7 @@ struct FxView final : Panel {
 struct FxPage final : Page {
     struct Unit final : Component {
         Unit(FxPage& o, Shared& s, int i) : owner(o), id(i), dev(layout::racks[i - 1]), img(named("rack_" + String(dev.key) + "_jpg")) {
-            setOpaque(true); setTitle(dev.name); auto& p = o.proc; panel.reset(i == 1 ? (Panel*) new ChorusScope(p) : i == 2 ? (Panel*) new DelayLcd(p) : i == 3 ? (Panel*) new ReverbView(p) : (Panel*) new FxView(p, i)); panel->watch.push_back(dev.on); addAndMakeVisible(*panel); panel->setBounds(layout::windowX, layout::windowY, layout::windowW, layout::windowH);
+            setTitle(dev.name); auto& p = o.proc; panel.reset(i == 1 ? (Panel*) new ChorusScope(p) : i == 2 ? (Panel*) new DelayLcd(p) : i == 3 ? (Panel*) new ReverbView(p) : (Panel*) new FxView(p, i)); panel->watch.push_back(dev.on); addAndMakeVisible(*panel); panel->setBounds(layout::windowX, layout::windowY, layout::windowW, layout::windowH);
             for (int k = 0; k < dev.numKnobs; ++k) { const auto& q = layout::fxKnobs[dev.knob + k]; auto* n = knobs.add(new Knob(p, s, q.id, q.label, q.d, Knob::rendered, q.strip)); addAndMakeVisible(n); n->place(q.x, q.y); panel->watch.push_back(q.id); }
             for (int k = 0; k < dev.numButtons; ++k) { const auto& b = layout::fxButtons[dev.button + k]; auto* q = pushes.add(new Push(p, s, { "rack", b.id, b.label, b.x, b.y, b.value, b.color })); addAndMakeVisible(q); q->setBounds(b.x - 30, b.y - 24, 60, 48); if (String(b.id) == "dlyTap") { q->onClick = [&o] { if (o.onTap) o.onTap(); }; q->setTooltip("Tap a tempo: left = quarter, right = dotted eighth"); } else panel->watch.push_back(b.id); }
             Badge* c[] = { &up, &cross, &down }; for (int k = 0; k < 3; ++k) { addAndMakeVisible(c[k]); c[k]->setBounds(1363, 62 + k * 40, 35, 35); } cross.onClick = [this] { owner.change(id, 0); }; up.onClick = [this] { owner.change(id, -1); }; down.onClick = [this] { owner.change(id, 1); };
@@ -476,7 +478,7 @@ struct FxPage final : Page {
         FxPage& owner; const int id; const layout::Device& dev; Sprite img; std::unique_ptr<Panel> panel; OwnedArray<Knob> knobs; OwnedArray<Push> pushes; Badge up { Badge::up, "Move up (earlier in the signal)" }, cross { Badge::remove, "Take out of the rack" }, down { Badge::down, "Move down (later in the signal)" };
     };
     struct Bay final : Button { // an empty space
-        Bay(FxPage& o) : Button("Add a rack unit"), owner(o) { setOpaque(true); setMouseCursor(MouseCursor::PointingHandCursor); onClick = [this] { owner.menu(*this); }; } FxPage& owner;
+        Bay(FxPage& o) : Button("Add a rack unit"), owner(o) { setMouseCursor(MouseCursor::PointingHandCursor); onClick = [this] { owner.menu(*this); }; } FxPage& owner;
         void paintButton(Graphics& g, bool over, bool) override { const Painting here(*this); owner.blank.draw(g, getLocalBounds().toFloat()); const auto r = Rectangle<float>(300, 58).withCentre(getLocalBounds().toFloat().getCentre()); g.setColour(over ? amber.withAlpha(.16f) : Colours::black.withAlpha(.28f)); g.fillRoundedRectangle(r, 9); const Colour c = over ? amber : Colour(0xffa9abb2); g.setColour(c.withAlpha(.7f)); g.drawRoundedRectangle(r, 9, 1.3f); g.setColour(c); g.setFont(semi(21)); g.drawText("+   ADD A RACK UNIT", r, Justification::centred); }
     };
     FxPage(RackProcessor& p, Shared& s) : proc(p), shared(s), blank(named("rack_blank_jpg")) {
