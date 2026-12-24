@@ -5,6 +5,17 @@
 
 ![Session Rack](docs/screenshot.png)
 
+## 다운로드
+
+- **Windows (64비트):** [SessionRack-Windows-Setup.exe](https://github.com/seungbin9180/session-rack/releases/latest/download/SessionRack-Windows-Setup.exe)
+- **Mac (Apple Silicon / Intel):** [SessionRack-macOS.pkg](https://github.com/seungbin9180/session-rack/releases/latest/download/SessionRack-macOS.pkg)
+
+설치한 뒤 DAW에서 플러그인을 다시 검색하면 **Session Rack**이 나옵니다. DAW 없이 쓰는 단독 실행 앱도 함께 설치됩니다.
+
+코드 서명이 없어서 처음 실행할 때 경고가 뜹니다.
+- Windows: "추가 정보" → "실행"
+- Mac: 한 번 열어서 막히면 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기"
+
 ## 신호 흐름
 
 `IN → Gate → Comp → Boost → Drive → 3채널 튜브 프리앰프 → 파워앰프(sag) → 캐비넷+마이크 → Chorus → Dual Delay → Reverb → OUT`
@@ -34,8 +45,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DINSTALL_PLUGIN=ON
 cmake --build build --config Release
 ```
 
-`.github/workflows/build.yml`이 Windows와 macOS용 파일을 자동으로 만듭니다 (Actions 탭 → 실행 결과 → Artifacts).
-macOS 빌드는 공증(notarize)되지 않아 처음 열 때 차단될 수 있습니다.
+`main`에 푸시하면 GitHub Actions가 Windows/macOS 설치 파일을 만들고 검사한 뒤 Releases에 올립니다.
 
 UI 이미지는 전부 `Art/`의 스크립트로 Blender Cycles에서 렌더링한 것입니다.
 순서: `layout.py` → `ink.js` → `render.py` → `pack.py`.

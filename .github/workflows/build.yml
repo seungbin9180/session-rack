@@ -1,30 +1,66 @@
 name: build
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: build
+  cancel-in-progress: true
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-latest, name: Windows, config: "" }
-          - { os: macos-latest, name: macOS, config: "-G Xcode" }
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B build ${{ matrix.config }} -DCMAKE_BUILD_TYPE=Release
+      - run: cmake -S . -B build
       - run: cmake --build build --config Release --parallel 4
-      - name: Collect
-        shell: bash
+      - name: Build installer
+        shell: pwsh
         run: |
-          mkdir out && cp -R build/SessionRack_artefacts/Release/VST3 build/SessionRack_artefacts/Release/Standalone out/
-          if [ -d build/SessionRack_artefacts/Release/AU ]; then cp -R build/SessionRack_artefacts/Release/AU out/; fi
-          if [ "$RUNNER_OS" = macOS ]; then find out -maxdepth 2 \( -name '*.vst3' -o -name '*.component' -o -name '*.app' \) -exec codesign --force --deep -s - {} \; ; fi
-          cd out && if [ "$RUNNER_OS" = macOS ]; then ditto -c -k . ../SessionRack-${{ matrix.name }}.zip; else 7z a ../SessionRack-${{ matrix.name }}.zip . ; fi
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --version=6.7.1 -y --no-progress; if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress } }
+          if (-not (Test-Path $iscc)) { $iscc = (Get-ChildItem "$env:ProgramFiles*\Inno Setup*\ISCC.exe" | Select-Object -First 1).FullName }
+          & $iscc Installer\windows.iss; if ($LASTEXITCODE) { exit 1 }
+      - name: Install it and validate the plugin
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\SessionRack-Windows-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait -PassThru; if ($p.ExitCode) { exit 1 }
+          if (-not (Test-Path "$env:ProgramFiles\Session Rack\Session Rack.exe")) { exit 1 }
+          curl.exe -sfLo pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip; Expand-Archive pv.zip pv
+          $v = Start-Process pv\pluginval.exe -ArgumentList '--strictness-level','5','--validate',"`"$env:CommonProgramFiles\VST3\Session Rack.vst3`"" -Wait -PassThru -RedirectStandardOutput pv.log; Get-Content pv.log -Tail 15; if ($v.ExitCode) { exit 1 }
       - uses: actions/upload-artifact@v4
-        with:
-          name: SessionRack-${{ matrix.name }}
-          path: SessionRack-${{ matrix.name }}.zip
+        with: { name: SessionRack-Windows, path: dist/*.exe, if-no-files-found: error }
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -G Xcode
+      - run: cmake --build build --config Release --parallel 4 -- -quiet
+      - run: Installer/macos.sh
+      - name: Install it and validate the plugins
+        run: |
+          sudo installer -pkg dist/SessionRack-macOS.pkg -target /
+          test -d "/Applications/Session Rack.app"
+          lipo -archs "/Library/Audio/Plug-Ins/VST3/Session Rack.vst3/Contents/MacOS/Session Rack"
+          curl -sfLo pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip && unzip -q pv.zip
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate "/Library/Audio/Plug-Ins/VST3/Session Rack.vst3" | tail -15
+          killall -9 AudioComponentRegistrar || true; sleep 3
+          auval -v aufx Srk1 Ssrk | tail -15
+        shell: bash -eo pipefail {0}
+      - uses: actions/upload-artifact@v4
+        with: { name: SessionRack-macOS, path: dist/*.pkg, if-no-files-found: error }
+  release:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: |
+          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --target "$GITHUB_SHA" --title "Session Rack 1.0.0" --notes "Windows: SessionRack-Windows-Setup.exe / macOS (Apple Silicon + Intel): SessionRack-macOS.pkg"
+          gh release upload v1.0.0 dist/* --clobber
