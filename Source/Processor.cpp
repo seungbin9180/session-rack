@@ -1,0 +1,182 @@
+#include "Processor.h"
+#include "Editor.h"
+using APVTS = juce::AudioProcessorValueTreeState;
+
+static APVTS::ParameterLayout makeLayout() {
+    APVTS::ParameterLayout l;
+    auto knob = [&](const char* id, const char* name, float def) {
+        l.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float>(0, 10, .01f), def,
+            juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) { return juce::String(v, 1); })));
+    };
+    auto unit = [&](const char* id, const char* name, float lo, float hi, float centre, float def, const char* suffix, int dec) {
+        juce::NormalisableRange<float> r(lo, hi, dec ? .1f : 1.f); r.setSkewForCentre(centre); const juce::String sfx(suffix);
+        l.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID { id, 1 }, name, r, def,
+            juce::AudioParameterFloatAttributes().withLabel(sfx.trim()).withStringFromValueFunction([dec, sfx](float v, int) { return juce::String(v, dec) + sfx; })));
+    };
+    auto sw = [&](const char* id, const char* name, bool def) { l.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { id, 1 }, name, def)); };
+    auto choice = [&](const char* id, const char* name, juce::StringArray o, int def) { l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { id, 1 }, name, o, def)); };
+    unit("inGain", "Input", -24, 24, 0, 0, " dB", 1); unit("outGain", "Output", -24, 24, 0, 0, " dB", 1); sw("tuner", "Tuner", false);
+    sw("gateOn", "Gate On", false); unit("gateThr", "Gate Threshold", -90, -30, -60, -66, " dB", 1);
+    sw("compOn", "Comp On", true); knob("compSustain", "Comp Sustain", 4.6f); knob("compAttack", "Comp Attack", 4.5f); knob("compLevel", "Comp Level", 5);
+    sw("boostOn", "Boost On", false); knob("boostGain", "Boost Gain", 3);
+    sw("drvOn", "Drive On", false); knob("drvDrive", "Drive", 4); knob("drvTone", "Drive Spectrum", 5); knob("drvLevel", "Drive Level", 5);
+    choice("channel", "Amp Channel", { "Clean", "Crunch", "Lead" }, 0);
+    knob("gain", "Amp Gain", 3.6f); knob("bass", "Amp Bass", 4); knob("mid", "Amp Middle", 4.6f); knob("treble", "Amp Treble", 6.6f); knob("presence", "Amp Presence", 5.4f); knob("master", "Amp Master", 4);
+    sw("bright", "Amp Bright", true); sw("fat", "Amp Fat", false); knob("sag", "Power Sag", 3);
+    sw("cabOn", "Cab On", true); choice("cabType", "Cabinet", { "4x10 US Open", "2x12 UK Blue", "4x12 UK Green", "4x12 V-Thirty" }, 1); choice("micType", "Microphone", { "Dynamic 57", "Ribbon 121", "Condenser 87" }, 0);
+    knob("micPos", "Mic Position", 4.2f); knob("micDist", "Mic Distance", 1); knob("cabRoom", "Cab Room", 1.5f); sw("userIR", "User IR", false);
+    unit("loCut", "Low Cut", 20, 400, 100, 75, " Hz", 0); unit("hiCut", "High Cut", 2000, 20000, 8000, 12000, " Hz", 0);
+    sw("choOn", "Chorus On", true); choice("choMode", "Chorus Mode", { "1", "2", "3", "4" }, 1); knob("choRate", "Chorus Rate", 3.4f); knob("choDepth", "Chorus Depth", 4.4f); knob("choMix", "Chorus Mix", 5);
+    sw("dlyOn", "Delay On", true); sw("dlySync", "Delay Sync", false); unit("dlyTimeL", "Delay Time L", 10, 1500, 350, 380, " ms", 0); unit("dlyTimeR", "Delay Time R", 10, 1500, 350, 285, " ms", 0);
+    knob("dlyFb", "Delay Feedback", 2.6f); knob("dlyMod", "Delay Mod", 2.4f); knob("dlyTone", "Delay Tone", 5); knob("dlyMix", "Delay Mix", 2.6f);
+    sw("revOn", "Reverb On", true); choice("revType", "Reverb Type", { "Plate", "Hall", "Room" }, 0); unit("revPre", "Reverb Pre Delay", 0, 200, 50, 24, " ms", 0); knob("revDecay", "Reverb Decay", 5); knob("revLow", "Reverb Low Cut", 4.5f); knob("revTone", "Reverb Tone", 5.4f); knob("revMix", "Reverb Mix", 2.4f);
+    return l;
+}
+
+RackProcessor::RackProcessor()
+    : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo()).withOutput("Output", juce::AudioChannelSet::stereo())),
+      apvts(*this, nullptr, "SessionRack", makeLayout()) {
+    for (auto* p : getParameters()) if (auto* q = dynamic_cast<juce::AudioProcessorParameterWithID*>(p)) raw[q->paramID.toStdString()] = apvts.getRawParameterValue(q->paramID);
+    startTimerHz(20);
+}
+
+bool RackProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
+    const auto i = l.getMainInputChannelSet(), o = l.getMainOutputChannelSet(); const auto m = juce::AudioChannelSet::mono(), s = juce::AudioChannelSet::stereo();
+    return (i == m || i == s) && (o == s || (o == m && i == m));
+}
+
+void RackProcessor::prepareToPlay(double rate, int block) {
+    fs = rate; block = juce::jmax(block, 16);
+    const size_t order = fs > 100000 ? 1 : fs > 50000 ? 1 : 2; // 4x at 44.1/48k, 2x above
+    os = std::make_unique<juce::dsp::Oversampling<float>>(1, order, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
+    os->initProcessing((size_t) block); const double fo = fs * (double) (1 << order);
+    gate.prepare(fs); comp.prepare(fs); drive.prepare(fo); amp.prepare(fo); chorus.prepare(fs); delay.prepare(fs); reverb.prepare(fs);
+    lo1.reset(); hi1.reset(); loFirst.reset(); outDcL.set(fs, 8); outDcR.set(fs, 8); outDcL.reset(); outDcR.reset();
+    for (int i = 0; i < sCount; ++i) sm[(size_t) i].prepare(i == sBoost || i == sDrv ? fo : fs, i == sGate || i == sTuner ? 8 : 18);
+    mono.setSize(1, block); wet.setSize(1, block);
+    conv.prepare({ fs, (juce::uint32) block, 1 });
+    refreshCab(true);
+    setLatencySamples(juce::roundToInt(os->getLatencyInSamples()));
+}
+
+const std::vector<RackProcessor::Division>& RackProcessor::divisions() {
+    static const std::vector<Division> d { { "1/32", .125 }, { "1/16T", 1. / 6 }, { "1/16", .25 }, { "1/8T", 1. / 3 }, { "1/16D", .375 }, { "1/8", .5 }, { "1/4T", 2. / 3 }, { "1/8D", .75 }, { "1/4", 1 }, { "1/2T", 4. / 3 }, { "1/4D", 1.5 }, { "1/2", 2 }, { "1/2D", 3 }, { "1/1", 4 } };
+    return d;
+}
+int RackProcessor::nearestDivision(double ms, double bpm) {
+    int best = 0; double e = 1e9; const auto& d = divisions();
+    for (int i = 0; i < (int) d.size(); ++i) { const double t = d[(size_t) i].beats * 60000 / bpm; if (t > 2000) continue; const double q = std::abs(std::log(ms / t)); if (q < e) { e = q; best = i; } }
+    return best;
+}
+
+void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer&) {
+    juce::ScopedNoDenormals nd; const int total = buf.getNumSamples(); if (total == 0 || os == nullptr) return;
+    if (isNonRealtime()) refreshCab(false);
+    double bpm = tapBpm; if (auto* ph = getPlayHead()) if (auto p = ph->getPosition()) if (auto b = p->getBpm()) if (*b > 20) bpm = *b; tele.bpm = bpm;
+
+    dsp::AmpParams ap; ap.channel = (int) get("channel"); ap.gain = get("gain") * .1; ap.bass = get("bass") * .1; ap.mid = get("mid") * .1; ap.treble = get("treble") * .1; ap.presence = get("presence") * .1; ap.master = get("master") * .1; ap.sag = get("sag") * .1; ap.bright = get("bright") > .5f; ap.fat = get("fat") > .5f;
+    amp.set(ap); drive.tone(get("drvTone") * .1);
+    lo1.pass(fs, get("loCut"), .707, true); hi1.pass(fs, get("hiCut"), .707, false);
+    const auto s = [this](S i, double v) { sm[(size_t) i].set(v); }; const auto on = [this](const char* id) { return get(id) > .5f ? 1.0 : 0.0; };
+    s(sIn, dsp::dB(get("inGain"))); s(sOut, dsp::dB(get("outGain"))); s(sGate, on("gateOn")); s(sComp, on("compOn")); s(sBoost, on("boostOn")); s(sBoostG, 0); s(sDrv, on("drvOn")); s(sCab, on("cabOn"));
+    s(sCho, on("choOn")); s(sChoMix, get("choMix") * .1); s(sDly, on("dlyOn")); s(sDlyMix, std::pow(get("dlyMix") * .1, 1.3)); s(sFb, get("dlyFb") * .095); s(sRev, on("revOn") * std::pow(get("revMix") * .1, 1.4) * 1.3); s(sTuner, on("tuner"));
+    double tl = get("dlyTimeL"), tr = get("dlyTimeR");
+    if (get("dlySync") > .5f) { tl = divisions()[(size_t) nearestDivision(tl, bpm)].beats * 60000 / bpm; tr = divisions()[(size_t) nearestDivision(tr, bpm)].beats * 60000 / bpm; }
+    delay.tL.set(std::min(tl, 2000.0)); delay.tR.set(std::min(tr, 2000.0)); delay.tone(get("dlyTone") * .1); reverb.preT.set(get("revPre")); reverb.set((int) get("revType"), get("revDecay") * .1, get("revTone") * .1, get("revLow") * .1);
+    const double thr = get("gateThr"), cs = get("compSustain") * .1, ca = get("compAttack") * .1, cl = get("compLevel") * .1, dd = get("drvDrive") * .1, dl = get("drvLevel") * .1, bg = dsp::dB(get("boostGain") * 1.8);
+    const int cm = (int) get("choMode"); const double cr = get("choRate") * .1, cd = get("choDepth") * .1, dm = get("dlyMod") * .1;
+
+    const int nin = getMainBusNumInputChannels(), nout = getMainBusNumOutputChannels(), maxB = mono.getNumSamples(); float pin = 0, pout = 0; double gr = 0;
+    for (int off = 0; off < total; off += maxB) {
+        const int n = juce::jmin(maxB, total - off); float* x = mono.getWritePointer(0);
+        const float* i0 = buf.getReadPointer(0, off); const float* i1 = nin > 1 ? buf.getReadPointer(1, off) : i0;
+        int w = tele.pos.load(std::memory_order_relaxed);
+        for (int i = 0; i < n; ++i) {
+            double v = .5 * (i0[i] + i1[i]) * sm[sIn].next(); if (! std::isfinite(v)) v = 0; pin = std::max(pin, (float) std::abs(v));
+            tele.ring[(size_t) w].store((float) v, std::memory_order_relaxed); w = (w + 1) & 8191;
+            const double gt = sm[sGate].next(), gated = gate.process(v, thr); v += gt * (gated - v);
+            const double c = sm[sComp].next(), cv = comp.process(v, cs, ca, cl); v += c * (cv - v); gr = std::max(gr, c * comp.gr);
+            x[i] = (float) v;
+        }
+        tele.pos.store(w, std::memory_order_release);
+        juce::dsp::AudioBlock<float> block(mono.getArrayOfWritePointers(), 1, (size_t) n);
+        auto up = os->processSamplesUp(block); float* u = up.getChannelPointer(0);
+        for (size_t i = 0; i < up.getNumSamples(); ++i) {
+            double v = u[i]; const double b = sm[sBoost].next(), d = sm[sDrv].next();
+            v *= 1 + b * (bg - 1); const double dv = drive.process(v, dd, dl); v += d * (dv - v);
+            u[i] = (float) amp.process(v);
+        }
+        os->processSamplesDown(block);
+        wet.copyFrom(0, 0, mono, 0, 0, n); juce::dsp::AudioBlock<float> wb(wet.getArrayOfWritePointers(), 1, (size_t) n); conv.process(juce::dsp::ProcessContextReplacing<float>(wb));
+        const float* wv = wet.getReadPointer(0); float* o0 = buf.getWritePointer(0, off); float* o1 = nout > 1 ? buf.getWritePointer(1, off) : nullptr;
+        for (int i = 0; i < n; ++i) {
+            const double c = sm[sCab].next(), filtered = hi1.process(lo1.process(wv[i])); double L = x[i] + c * (filtered - x[i]), R = L;
+            const double ch = sm[sCho].next() * sm[sChoMix].next(); chorus.process(L, R, cm, cr, cd, ch);
+            const double dOn = sm[sDly].next(); { double dL = L * dOn, dR = R * dOn; const double sL = dL, sR = dR; delay.process(dL, dR, sm[sFb].next(), dm, sm[sDlyMix].next()); L += dL - sL; R += dR - sR; }
+            reverb.process(L, R, sm[sRev].next());
+            const double g = sm[sOut].next() * (1 - sm[sTuner].next()); L = outDcL.hp(L) * g; R = outDcR.hp(R) * g;
+            // soft ceiling: untouched below -1.4 dBFS, never above 0
+            auto ceil = [](double v) { const double a = std::abs(v), t = .85; return a <= t ? v : std::copysign(t + (1 - t) * std::tanh((a - t) / (1 - t)), v); }; L = ceil(L); R = ceil(R);
+            if (o1) { o0[i] = (float) L; o1[i] = (float) R; } else o0[i] = (float) (.5 * (L + R)); pout = std::max(pout, (float) std::max(std::abs(L), std::abs(R)));
+        }
+    }
+    for (int c = nout; c < buf.getNumChannels(); ++c) buf.clear(c, 0, total);
+    auto hold = [total, this](std::atomic<float>& a, float v) { a = std::max(v, a.load() * (float) std::exp(-total / (fs * .25))); };
+    hold(tele.in, pin); hold(tele.out, pout); hold(tele.gr, (float) gr); hold(tele.dly, (float) delay.lvl); hold(tele.rev, (float) reverb.lvl); tele.heat = (float) amp.heat; tele.lfo = (float) chorus.lfo;
+}
+
+void RackProcessor::applyIR(std::vector<float>&& h, double sr) {
+    juce::AudioBuffer<float> b(1, (int) h.size()); b.copyFrom(0, 0, h.data(), (int) h.size());
+    conv.loadImpulseResponse(std::move(b), sr, juce::dsp::Convolution::Stereo::no, juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
+}
+void RackProcessor::refreshCab(bool force) {
+    const juce::ScopedLock sl(irLock);
+    if (! cabLoaded && ! force) return; // not prepared yet
+    const bool user = get("userIR") > .5f && ! userIr.empty();
+    dsp::CabSpec s; s.cab = (int) get("cabType"); s.mic = (int) get("micType"); s.pos = get("micPos") * .1; s.dist = get("micDist") * .1; s.room = get("cabRoom") * .1;
+    if (! force && loadedKind == (int) user && (user ? loadedPath == userIrPath : s == loadedCab)) return;
+    if (user) applyIR(std::vector<float>(userIr), userIrRate); else applyIR(dsp::makeCab(s, fs), fs);
+    loadedKind = user; loadedCab = s; loadedPath = userIrPath; cabLoaded = true;
+}
+bool RackProcessor::loadUserIR(const juce::File& f) {
+    juce::AudioFormatManager m; m.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> r(m.createReaderFor(f)); if (r == nullptr || r->lengthInSamples < 8) return false;
+    const int n = (int) juce::jmin((double) r->lengthInSamples, r->sampleRate * .5); juce::AudioBuffer<float> b((int) r->numChannels, n); r->read(&b, 0, n, 0, true, true);
+    double e = 0; const float* d = b.getReadPointer(0); for (int i = 0; i < n; ++i) e += d[i] * d[i]; if (e < 1e-12) return false; b.applyGain((float) (.9 / std::sqrt(e)));
+    { const juce::ScopedLock sl(irLock); userIr.assign(d, d + n); userIrRate = r->sampleRate; userIrPath = f.getFullPathName(); }
+    apvts.state.setProperty("irPath", f.getFullPathName(), nullptr); return true;
+}
+juce::String RackProcessor::irName() const { const juce::ScopedLock sl(irLock); return userIr.empty() ? juce::String() : juce::File(userIrPath).getFileNameWithoutExtension(); }
+void RackProcessor::setTapTempo(double ms) {
+    tapBpm = juce::jlimit(30.0, 300.0, 60000 / ms);
+    auto put = [this](const char* id, double v) { auto* p = apvts.getParameter(id); p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1((float) v)); p->endChangeGesture(); };
+    put("dlyTimeL", ms); put("dlyTimeR", ms * .75);
+}
+
+void RackProcessor::loadFactory(int index) {
+    const auto& all = factoryPresets(); const auto& p = all[(size_t) juce::jlimit(0, (int) all.size() - 1, index)];
+    for (auto* q : getParameters()) if (auto* r = dynamic_cast<juce::RangedAudioParameter*>(q)) {
+        if (r->paramID == "inGain" || r->paramID == "outGain" || r->paramID == "tuner" || r->paramID == "userIR" || r->paramID == "gateThr" || r->paramID == "gateOn") continue; // stay as the player set them
+        float v = r->getDefaultValue(); for (auto& kv : p.v) if (r->paramID == kv.first) v = r->convertTo0to1(kv.second);
+        r->setValueNotifyingHost(v);
+    }
+    apvts.state.setProperty("preset", p.name, nullptr);
+}
+void RackProcessor::stepPreset(int delta) {
+    juce::StringArray names; for (auto& p : factoryPresets()) names.add(p.name); const int nf = names.size(); const auto files = userPresets(); for (auto& f : files) names.add(f.getFileNameWithoutExtension());
+    int i = names.indexOf(presetName()); i = i < 0 ? 0 : (i + delta + names.size()) % names.size(); if (i < nf) loadFactory(i); else loadPreset(files[i - nf]);
+}
+juce::File RackProcessor::presetFolder() { return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Session Rack Presets"); }
+juce::Array<juce::File> RackProcessor::userPresets() { auto a = presetFolder().findChildFiles(juce::File::findFiles, false, "*.srpreset"); a.sort(); return a; }
+bool RackProcessor::savePreset(const juce::File& f) { f.getParentDirectory().createDirectory(); apvts.state.setProperty("preset", f.getFileNameWithoutExtension(), nullptr); if (auto x = apvts.copyState().createXml()) return x->writeTo(f); return false; }
+bool RackProcessor::loadPreset(const juce::File& f) {
+    auto x = juce::parseXML(f); if (x == nullptr || ! x->hasTagName(apvts.state.getType())) return false; juce::MemoryBlock m; copyXmlToBinary(*x, m); setStateInformation(m.getData(), (int) m.getSize());
+    apvts.state.setProperty("preset", f.getFileNameWithoutExtension(), nullptr); return true;
+}
+void RackProcessor::getStateInformation(juce::MemoryBlock& m) { if (auto x = apvts.copyState().createXml()) copyXmlToBinary(*x, m); }
+void RackProcessor::setStateInformation(const void* d, int n) {
+    auto x = getXmlFromBinary(d, n); if (x == nullptr || ! x->hasTagName(apvts.state.getType())) return;
+    apvts.replaceState(juce::ValueTree::fromXml(*x)); const auto path = apvts.state.getProperty("irPath").toString();
+    if (path.isNotEmpty() && juce::File::isAbsolutePath(path)) loadUserIR(juce::File(path));
+}
+juce::AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor(*this); }
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new RackProcessor(); }

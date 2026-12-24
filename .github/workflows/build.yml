@@ -1,0 +1,30 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows, config: "" }
+          - { os: macos-latest, name: macOS, config: "-G Xcode" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build ${{ matrix.config }} -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --parallel 4
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir out && cp -R build/SessionRack_artefacts/Release/VST3 build/SessionRack_artefacts/Release/Standalone out/
+          if [ -d build/SessionRack_artefacts/Release/AU ]; then cp -R build/SessionRack_artefacts/Release/AU out/; fi
+          if [ "$RUNNER_OS" = macOS ]; then find out -maxdepth 2 \( -name '*.vst3' -o -name '*.component' -o -name '*.app' \) -exec codesign --force --deep -s - {} \; ; fi
+          cd out && if [ "$RUNNER_OS" = macOS ]; then ditto -c -k . ../SessionRack-${{ matrix.name }}.zip; else 7z a ../SessionRack-${{ matrix.name }}.zip . ; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SessionRack-${{ matrix.name }}
+          path: SessionRack-${{ matrix.name }}.zip

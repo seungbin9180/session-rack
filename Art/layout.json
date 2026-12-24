@@ -1,0 +1,704 @@
+{
+ "W": 1400,
+ "H": 1030,
+ "units": [
+  [
+   "front",
+   62,
+   120,
+   "FRONT END",
+   "COMP · BOOST · DRIVE · GATE",
+   "graphite"
+  ],
+  [
+   "pre",
+   182,
+   240,
+   "Session Tube",
+   "THREE CHANNEL TUBE PREAMPLIFIER",
+   "gold"
+  ],
+  [
+   "cab",
+   422,
+   240,
+   "CABINET ROOM",
+   "MICROPHONE & IMPULSE LOADER",
+   "black"
+  ],
+  [
+   "dim",
+   662,
+   120,
+   "SPACE CHORUS",
+   "STEREO DIMENSION PROCESSOR",
+   "silver"
+  ],
+  [
+   "dly",
+   782,
+   120,
+   "DUAL DELAY 3000",
+   "STEREO DIGITAL DELAY",
+   "black2"
+  ],
+  [
+   "rev",
+   902,
+   120,
+   "STUDIO VERB",
+   "PLATE · HALL · ROOM",
+   "blue"
+  ]
+ ],
+ "knobs": [
+  {
+   "unit": "front",
+   "id": "compSustain",
+   "x": 232,
+   "y": 120,
+   "label": "SUSTAIN",
+   "d": 54
+  },
+  {
+   "unit": "front",
+   "id": "compAttack",
+   "x": 322,
+   "y": 120,
+   "label": "ATTACK",
+   "d": 54
+  },
+  {
+   "unit": "front",
+   "id": "compLevel",
+   "x": 412,
+   "y": 120,
+   "label": "LEVEL",
+   "d": 54
+  },
+  {
+   "unit": "front",
+   "id": "boostGain",
+   "x": 608,
+   "y": 120,
+   "label": "GAIN",
+   "d": 54
+  },
+  {
+   "unit": "front",
+   "id": "drvDrive",
+   "x": 802,
+   "y": 120,
+   "label": "DRIVE",
+   "d": 54
+  },
+  {
+   "unit": "front",
+   "id": "drvTone",
+   "x": 892,
+   "y": 120,
+   "label": "SPECTRUM",
+   "d": 54
+  },
+  {
+   "unit": "front",
+   "id": "drvLevel",
+   "x": 982,
+   "y": 120,
+   "label": "LEVEL",
+   "d": 54
+  },
+  {
+   "unit": "front",
+   "id": "gateThr",
+   "x": 1174,
+   "y": 120,
+   "label": "THRESHOLD",
+   "d": 54
+  },
+  {
+   "unit": "pre",
+   "id": "gain",
+   "x": 622,
+   "y": 318,
+   "label": "GAIN",
+   "d": 80
+  },
+  {
+   "unit": "pre",
+   "id": "bass",
+   "x": 730,
+   "y": 318,
+   "label": "BASS",
+   "d": 80
+  },
+  {
+   "unit": "pre",
+   "id": "mid",
+   "x": 838,
+   "y": 318,
+   "label": "MIDDLE",
+   "d": 80
+  },
+  {
+   "unit": "pre",
+   "id": "treble",
+   "x": 946,
+   "y": 318,
+   "label": "TREBLE",
+   "d": 80
+  },
+  {
+   "unit": "pre",
+   "id": "presence",
+   "x": 1054,
+   "y": 318,
+   "label": "PRESENCE",
+   "d": 80
+  },
+  {
+   "unit": "pre",
+   "id": "master",
+   "x": 1162,
+   "y": 318,
+   "label": "MASTER",
+   "d": 80
+  },
+  {
+   "unit": "cab",
+   "id": "micPos",
+   "x": 945,
+   "y": 480,
+   "label": "POSITION",
+   "d": 54
+  },
+  {
+   "unit": "cab",
+   "id": "micDist",
+   "x": 1043,
+   "y": 480,
+   "label": "DISTANCE",
+   "d": 54
+  },
+  {
+   "unit": "cab",
+   "id": "cabRoom",
+   "x": 1141,
+   "y": 480,
+   "label": "ROOM",
+   "d": 54
+  },
+  {
+   "unit": "cab",
+   "id": "loCut",
+   "x": 945,
+   "y": 588,
+   "label": "LOW CUT",
+   "d": 54
+  },
+  {
+   "unit": "cab",
+   "id": "hiCut",
+   "x": 1043,
+   "y": 588,
+   "label": "HIGH CUT",
+   "d": 54
+  },
+  {
+   "unit": "cab",
+   "id": "sag",
+   "x": 1141,
+   "y": 588,
+   "label": "POWER SAG",
+   "d": 54
+  },
+  {
+   "unit": "dim",
+   "id": "choRate",
+   "x": 506,
+   "y": 720,
+   "label": "RATE",
+   "d": 54
+  },
+  {
+   "unit": "dim",
+   "id": "choDepth",
+   "x": 596,
+   "y": 720,
+   "label": "DEPTH",
+   "d": 54
+  },
+  {
+   "unit": "dim",
+   "id": "choMix",
+   "x": 686,
+   "y": 720,
+   "label": "MIX",
+   "d": 54
+  },
+  {
+   "unit": "dly",
+   "id": "dlyTimeL",
+   "x": 718,
+   "y": 840,
+   "label": "TIME L",
+   "d": 54
+  },
+  {
+   "unit": "dly",
+   "id": "dlyTimeR",
+   "x": 820,
+   "y": 840,
+   "label": "TIME R",
+   "d": 54
+  },
+  {
+   "unit": "dly",
+   "id": "dlyFb",
+   "x": 922,
+   "y": 840,
+   "label": "FEEDBACK",
+   "d": 54
+  },
+  {
+   "unit": "dly",
+   "id": "dlyMod",
+   "x": 1024,
+   "y": 840,
+   "label": "MOD",
+   "d": 54
+  },
+  {
+   "unit": "dly",
+   "id": "dlyTone",
+   "x": 1126,
+   "y": 840,
+   "label": "TONE",
+   "d": 54
+  },
+  {
+   "unit": "dly",
+   "id": "dlyMix",
+   "x": 1228,
+   "y": 840,
+   "label": "MIX",
+   "d": 54
+  },
+  {
+   "unit": "rev",
+   "id": "revPre",
+   "x": 462,
+   "y": 960,
+   "label": "PRE DLY",
+   "d": 54
+  },
+  {
+   "unit": "rev",
+   "id": "revDecay",
+   "x": 554,
+   "y": 960,
+   "label": "DECAY",
+   "d": 54
+  },
+  {
+   "unit": "rev",
+   "id": "revLow",
+   "x": 646,
+   "y": 960,
+   "label": "LOW CUT",
+   "d": 54
+  },
+  {
+   "unit": "rev",
+   "id": "revTone",
+   "x": 738,
+   "y": 960,
+   "label": "TONE",
+   "d": 54
+  },
+  {
+   "unit": "rev",
+   "id": "revMix",
+   "x": 830,
+   "y": 960,
+   "label": "MIX",
+   "d": 54
+  }
+ ],
+ "buttons": [
+  {
+   "unit": "front",
+   "id": "compOn",
+   "x": 145,
+   "y": 120,
+   "label": "COMP",
+   "color": "amber",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "front",
+   "id": "boostOn",
+   "x": 522,
+   "y": 120,
+   "label": "BOOST",
+   "color": "amber",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "front",
+   "id": "drvOn",
+   "x": 716,
+   "y": 120,
+   "label": "DRIVE",
+   "color": "green",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "front",
+   "id": "gateOn",
+   "x": 1090,
+   "y": 120,
+   "label": "GATE",
+   "color": "red",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "pre",
+   "id": "channel",
+   "x": 462,
+   "y": 248,
+   "label": "CLEAN",
+   "color": "green",
+   "value": 0,
+   "side": "right"
+  },
+  {
+   "unit": "pre",
+   "id": "channel",
+   "x": 462,
+   "y": 302,
+   "label": "CRUNCH",
+   "color": "amber",
+   "value": 1,
+   "side": "right"
+  },
+  {
+   "unit": "pre",
+   "id": "channel",
+   "x": 462,
+   "y": 356,
+   "label": "LEAD",
+   "color": "red",
+   "value": 2,
+   "side": "right"
+  },
+  {
+   "unit": "pre",
+   "id": "bright",
+   "x": 1256,
+   "y": 266,
+   "label": "BRIGHT",
+   "color": "amber",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "pre",
+   "id": "fat",
+   "x": 1256,
+   "y": 342,
+   "label": "FAT",
+   "color": "amber",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "cab",
+   "id": "cabType",
+   "x": 606,
+   "y": 470,
+   "label": "4x10 US OPEN",
+   "color": "amber",
+   "value": 0,
+   "side": "right"
+  },
+  {
+   "unit": "cab",
+   "id": "cabType",
+   "x": 606,
+   "y": 516,
+   "label": "2x12 UK BLUE",
+   "color": "amber",
+   "value": 1,
+   "side": "right"
+  },
+  {
+   "unit": "cab",
+   "id": "cabType",
+   "x": 606,
+   "y": 562,
+   "label": "4x12 UK GREEN",
+   "color": "amber",
+   "value": 2,
+   "side": "right"
+  },
+  {
+   "unit": "cab",
+   "id": "cabType",
+   "x": 606,
+   "y": 608,
+   "label": "4x12 V-THIRTY",
+   "color": "amber",
+   "value": 3,
+   "side": "right"
+  },
+  {
+   "unit": "cab",
+   "id": "micType",
+   "x": 766,
+   "y": 470,
+   "label": "DYNAMIC 57",
+   "color": "green",
+   "value": 0,
+   "side": "right"
+  },
+  {
+   "unit": "cab",
+   "id": "micType",
+   "x": 766,
+   "y": 516,
+   "label": "RIBBON 121",
+   "color": "green",
+   "value": 1,
+   "side": "right"
+  },
+  {
+   "unit": "cab",
+   "id": "micType",
+   "x": 766,
+   "y": 562,
+   "label": "CONDENSER 87",
+   "color": "green",
+   "value": 2,
+   "side": "right"
+  },
+  {
+   "unit": "cab",
+   "id": "cabOn",
+   "x": 766,
+   "y": 608,
+   "label": "CAB ON",
+   "color": "red",
+   "value": -1,
+   "side": "right"
+  },
+  {
+   "unit": "cab",
+   "id": "loadIR",
+   "x": 1252,
+   "y": 486,
+   "label": "LOAD IR",
+   "color": "blue",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "cab",
+   "id": "userIR",
+   "x": 1252,
+   "y": 588,
+   "label": "USER IR",
+   "color": "blue",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "dim",
+   "id": "choOn",
+   "x": 145,
+   "y": 720,
+   "label": "CHORUS",
+   "color": "amber",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "dim",
+   "id": "choMode",
+   "x": 232,
+   "y": 720,
+   "label": "1",
+   "color": "amber",
+   "value": 0,
+   "side": "below"
+  },
+  {
+   "unit": "dim",
+   "id": "choMode",
+   "x": 290,
+   "y": 720,
+   "label": "2",
+   "color": "amber",
+   "value": 1,
+   "side": "below"
+  },
+  {
+   "unit": "dim",
+   "id": "choMode",
+   "x": 348,
+   "y": 720,
+   "label": "3",
+   "color": "amber",
+   "value": 2,
+   "side": "below"
+  },
+  {
+   "unit": "dim",
+   "id": "choMode",
+   "x": 406,
+   "y": 720,
+   "label": "4",
+   "color": "amber",
+   "value": 3,
+   "side": "below"
+  },
+  {
+   "unit": "dly",
+   "id": "dlyOn",
+   "x": 145,
+   "y": 840,
+   "label": "DELAY",
+   "color": "blue",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "dly",
+   "id": "dlySync",
+   "x": 576,
+   "y": 840,
+   "label": "SYNC",
+   "color": "amber",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "dly",
+   "id": "dlyTap",
+   "x": 634,
+   "y": 840,
+   "label": "TAP",
+   "color": "amber",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "rev",
+   "id": "revOn",
+   "x": 145,
+   "y": 960,
+   "label": "REVERB",
+   "color": "blue",
+   "value": -1,
+   "side": "below"
+  },
+  {
+   "unit": "rev",
+   "id": "revType",
+   "x": 232,
+   "y": 960,
+   "label": "PLATE",
+   "color": "blue",
+   "value": 0,
+   "side": "below"
+  },
+  {
+   "unit": "rev",
+   "id": "revType",
+   "x": 290,
+   "y": 960,
+   "label": "HALL",
+   "color": "blue",
+   "value": 1,
+   "side": "below"
+  },
+  {
+   "unit": "rev",
+   "id": "revType",
+   "x": 348,
+   "y": 960,
+   "label": "ROOM",
+   "color": "blue",
+   "value": 2,
+   "side": "below"
+  }
+ ],
+ "windows": [
+  {
+   "unit": "front",
+   "id": "grMeter",
+   "x": 1240,
+   "y": 84,
+   "w": 34,
+   "h": 76
+  },
+  {
+   "unit": "pre",
+   "id": "tubes",
+   "x": 112,
+   "y": 216,
+   "w": 300,
+   "h": 172
+  },
+  {
+   "unit": "cab",
+   "id": "cabView",
+   "x": 112,
+   "y": 446,
+   "w": 440,
+   "h": 192
+  },
+  {
+   "unit": "dim",
+   "id": "scope",
+   "x": 756,
+   "y": 682,
+   "w": 520,
+   "h": 80
+  },
+  {
+   "unit": "dly",
+   "id": "dlyLcd",
+   "x": 200,
+   "y": 802,
+   "w": 326,
+   "h": 80
+  },
+  {
+   "unit": "rev",
+   "id": "revView",
+   "x": 896,
+   "y": 922,
+   "w": 380,
+   "h": 80
+  }
+ ],
+ "lines": [
+  [
+   "front",
+   472
+  ],
+  [
+   "front",
+   666
+  ],
+  [
+   "front",
+   1042
+  ]
+ ]
+}
