@@ -3,10 +3,20 @@
 //   RackTool audio <di.wav> <outdir>      RackTool shot <out.png> <presetIndex> <width> <scale> [di.wav] [page] [id=value,...]
 #include "../Source/Processor.h"
 #include "../Source/Editor.h"
+#include <ctime>
 #include <iostream>
+#include <map>
 using namespace juce;
 static AudioBuffer<float> readWav(const File& f, double& sr) { AudioFormatManager m; m.registerBasicFormats(); std::unique_ptr<AudioFormatReader> r(m.createReaderFor(f)); AudioBuffer<float> b(1, (int) r->lengthInSamples); r->read(&b, 0, b.getNumSamples(), 0, true, false); sr = r->sampleRate; return b; }
 static void run(RackProcessor& p, const AudioBuffer<float>& di, AudioBuffer<float>& out, int block) { MidiBuffer mb; AudioBuffer<float> b(2, block); for (int i = 0; i < out.getNumSamples(); i += block) { b.clear(); for (int c = 0; c < 2; ++c) { const int n = jmin(block, di.getNumSamples() - i); if (n > 0) b.copyFrom(c, 0, di, 0, i, n); } p.processBlock(b, mb); for (int c = 0; c < 2; ++c) out.copyFrom(c, i, b, c, 0, jmin(block, out.getNumSamples() - i)); } }
+// CPU time of the whole process in seconds. On Windows clock() is wall time.
+#if JUCE_WINDOWS
+ #define NOMINMAX
+ #include <windows.h>
+static double cpuSeconds() { FILETIME a, b, k, u; GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u); const auto t = [](FILETIME f) { return (double) (((unsigned long long) f.dwHighDateTime << 32) | f.dwLowDateTime) * 1.0e-7; }; return t(k) + t(u); }
+#else
+static double cpuSeconds() { return (double) clock() / CLOCKS_PER_SEC; }
+#endif
 int main(int argc, char** argv) {
     ScopedJuceInitialiser_GUI gui; const String cmd(argc > 1 ? argv[1] : "");
     if (cmd == "audio") {
@@ -34,6 +44,17 @@ int main(int argc, char** argv) {
         { RackProcessor p; std::unique_ptr<AudioProcessorEditor> e(p.createEditor()); std::function<Slider*(Component&)> find = [&](Component& c) -> Slider* { if (c.getTitle() == "EQ 80 Hz") return dynamic_cast<Slider*>(&c); for (auto* k : c.getChildren()) if (auto* r = find(*k)) return r; return nullptr; };
           auto* s = find(*e); ok(s != nullptr && near(s->getPositionOfValue(0) - s->getPositionOfValue(6), 96, 1), "EQ handles follow the mouse one to one"); }
         ok(true, "EQ bands measured at 44.1 and 96 kHz"); return fails;
+    }
+    if (cmd == "perf") { // tab clicks and UI cost, in a real window:  RackTool perf
+        RackProcessor p; p.setPlayConfigDetails(2, 2, 48000, 256); p.prepareToPlay(48000, 256); int fails = 0;
+        auto t0 = Time::getMillisecondCounterHiRes(); std::unique_ptr<AudioProcessorEditor> e(p.createEditor()); std::cout << "open editor " << String(Time::getMillisecondCounterHiRes() - t0, 0) << " ms" << std::endl;
+        e->setSize(1260, 792); e->addToDesktop(0); e->setVisible(true); const auto pump = [](int ms) { MessageManager::getInstance()->runDispatchLoopUntil(ms); }; pump(400);
+        auto* view = e->getChildComponent(0); const char* names[] = { "PEDALS", "AMP", "CAB", "EQ", "RACK FX" }; std::map<String, Button*> tabs; for (auto* c : view->getChildren()) if (auto* b = dynamic_cast<Button*>(c)) tabs[b->getName()] = b;
+        AudioBuffer<float> b(2, 256); MidiBuffer mb; Random r(1);
+        for (auto* from : names) { t0 = Time::getMillisecondCounterHiRes(); tabs[from]->onClick(); pump(30); const double sw = Time::getMillisecondCounterHiRes() - t0 - 30; pump(300); const auto c0 = cpuSeconds();
+            for (int i = 0; i < 60; ++i) { for (int c = 0; c < 2; ++c) for (int n = 0; n < 256; ++n) b.setSample(c, n, (r.nextFloat() - .5f) * .3f * (float) (i % 20) / 20); p.processBlock(b, mb); pump(33); } const double cpu = 100.0 * (cpuSeconds() - c0) / 2.0;
+            String blocked; for (auto* to : names) if (view->getComponentAt(tabs[to]->getBounds().getCentre()) != tabs[to]) blocked << to << " "; fails += blocked.isNotEmpty(); std::cout << String(from).paddedRight(' ', 8) << " switch " << String(jmax(0.0, sw), 0) << " ms, UI load " << String(cpu, 1) << "% of a core" << (blocked.isEmpty() ? String() : ", BLOCKED TABS: " + blocked) << std::endl; }
+        return fails;
     }
     if (cmd == "shot") {
         RackProcessor p; p.loadFactory(String(argv[3]).getIntValue()); p.setPlayConfigDetails(2, 2, 48000, 256); p.prepareToPlay(48000, 256); double sr; if (argc > 6) { const auto di = readWav(File(argv[6]), sr); AudioBuffer<float> o(2, (int) sr * 2); run(p, di, o, 256); } if (argc > 7) p.apvts.state.setProperty("page", String(argv[7]).getIntValue(), nullptr); if (argc > 8) p.edit([&] { for (auto& kv : StringArray::fromTokens(argv[8], ",", "")) { auto* q = p.apvts.getParameter(kv.upToFirstOccurrenceOf("=", false, false)); q->setValueNotifyingHost(q->convertTo0to1(kv.fromFirstOccurrenceOf("=", false, false).getFloatValue())); } });

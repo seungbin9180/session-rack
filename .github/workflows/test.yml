@@ -1,0 +1,25 @@
+# Checks and UI timings on Windows for work in progress. Publishes nothing.
+name: test
+on:
+  push:
+    branches: ['v*', 'perf-*']
+    paths-ignore: ['**.md', 'docs/**']
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DBUILD_TOOL=ON
+      - run: cmake --build build --config Release --target RackTool --parallel 4
+      - name: Checks
+        shell: bash
+        run: build/RackTool_artefacts/Release/RackTool.exe check
+      - name: UI timings
+        shell: bash
+        run: build/RackTool_artefacts/Release/RackTool.exe perf || true
