@@ -14,6 +14,7 @@ Font script(float h) { static Font f = face(BinaryData::YellowtailRegular_ttf, B
 Font segment(float h) { static Font f = face(BinaryData::DSEG14ClassicRegular_ttf, BinaryData::DSEG14ClassicRegular_ttfSize, 20); return f.withHeight(h); }
 
 // On Windows, JUCE images live in GPU memory and every pixel access is a round trip. Work on plain memory, hand over the result once.
+bool off(char c) { static const String v = SystemStats::getEnvironmentVariable("RV", {}); return v.containsChar(c); }
 Image soft(const Image& i) { return i.isNull() ? i : SoftwareImageType().convert(i); }
 Image native(const Image& i) { return i.isNull() ? i : NativeImageType().convert(i); }
 Image canvas(int w, int h) { return { Image::ARGB, w, h, true, SoftwareImageType() }; }
@@ -71,7 +72,7 @@ struct KnobStrip {
 void glow(Graphics& g, Point<float> c, float r, Colour col, float a) {
     ColourGradient gr(col.withAlpha(a), c, col.withAlpha(0.f), c.translated(r, 0), true); gr.addColour(.35, col.withAlpha(a * .42f)); g.setGradientFill(gr); g.fillEllipse(Rectangle<float>(r * 2, r * 2).withCentre(c));
 }
-void glowText(Graphics& g, const String& t, Rectangle<float> r, Justification j, Colour c, float a) {
+void glowText(Graphics& g, const String& t, Rectangle<float> r, Justification j, Colour c, float a) { if (off('t')) return;
     g.setColour(c.withAlpha(.13f * a)); for (auto o : { Point<float>(-1.5f, 0), Point<float>(1.5f, 0), Point<float>(0, -1.5f), Point<float>(0, 1.5f) }) g.drawText(t, r + o, j, false);
     g.setColour(c.withAlpha(a)); g.drawText(t, r, j, false);
 }
@@ -80,7 +81,7 @@ void paintSheen(Graphics& g, Rectangle<float> r) {
     g.setGradientFill(ColourGradient(Colours::white.withAlpha(.075f), r.getTopLeft(), Colours::white.withAlpha(.01f), r.getBottomLeft(), false)); g.fillPath(p);
     g.setGradientFill(ColourGradient(Colours::black.withAlpha(.55f), r.getTopLeft(), Colours::transparentBlack, r.getTopLeft().translated(0, 12), false)); g.fillRect(r.withHeight(12));
 }
-void glassSheen(Graphics& g, const Component& c, Still& still) { still.draw(g, c, c.getLocalBounds(), 0, [&](Graphics& q) { paintSheen(q, c.getLocalBounds().toFloat()); }); }
+void glassSheen(Graphics& g, const Component& c, Still& still) { if (off('s')) return; still.draw(g, c, c.getLocalBounds(), 0, [&](Graphics& q) { paintSheen(q, c.getLocalBounds().toFloat()); }); }
 Colour ledColour(const String& n) { return n == "green" ? Colour(0xff35ff5a) : n == "red" ? Colour(0xffff3020) : n == "blue" ? Colour(0xff3c9cff) : Colour(0xffff8a1c); }
 const Colour vfd(0xff56e6ff), amber(0xffffa63a), ice(0xff9cc8ff);
 
@@ -182,7 +183,7 @@ struct Panel : Component { // animated window in a rack unit
 struct ChorusScope final : Panel {
     using Panel::Panel; double ph = 0;
     bool moving() override { ph += .12 * std::pow(20.0, val("choRate") * .1) / 30; return on("choOn"); }
-    void paint(Graphics& g) override {
+    void paint(Graphics& g) override { if (off('p')) return;
         const auto r = getLocalBounds().toFloat(); const bool o = on("choOn"); const float a = o ? 1.f : .16f; g.setColour(amber.withAlpha(.05f)); g.fillRect(r);
         const auto plot = r.reduced(18, 16).withTrimmedBottom(34); g.setColour(amber.withAlpha(.10f * a)); for (int i = 0; i <= 12; ++i) g.fillRect(plot.getX() + plot.getWidth() * (float) i / 12, plot.getY(), .8f, plot.getHeight()); for (int i = 0; i <= 4; ++i) g.fillRect(plot.getX(), plot.getY() + plot.getHeight() * (float) i / 4, plot.getWidth(), .8f);
         const float amp = plot.getHeight() * .46f * (.15f + .85f * val("choDepth") * .1f) * (.5f + .17f * (float) (int) val("choMode"));
@@ -195,7 +196,7 @@ struct ChorusScope final : Panel {
 struct DelayLcd final : Panel {
     using Panel::Panel; float shown = 0; double tempo = 0;
     bool moving() override { const float l = jmin(1.f, proc.tele.dly.load() * 5); const double t = proc.tele.bpm; const bool m = std::abs(l - shown) > .02f || std::abs(t - tempo) > .01; if (m) { shown = l; tempo = t; } return m; }
-    void paint(Graphics& g) override {
+    void paint(Graphics& g) override { if (off('p')) return;
         const auto r = getLocalBounds().toFloat(); const bool o = on("dlyOn"), sync = on("dlySync"); const float a = o ? 1.f : .16f; const double bpm = proc.tele.bpm; g.setColour(vfd.withAlpha(.045f)); g.fillRect(r); const float lvl = jmin(1.f, proc.tele.dly.load() * 5);
         for (int c = 0; c < 2; ++c) { auto h = r.withWidth(r.getWidth() / 2).translated(c ? r.getWidth() / 2 : 0, 0).reduced(18, 14); double ms = val(c ? "dlyTimeR" : "dlyTimeL"); String tag = "ms"; if (sync) { const auto& d = RackProcessor::divisions()[(size_t) RackProcessor::nearestDivision(ms, bpm)]; ms = d.beats * 60000 / bpm; tag = d.name; }
             g.setFont(semi(17)); glowText(g, c ? "RIGHT" : "LEFT", h.withHeight(18), Justification::centredLeft, vfd, a * .75f); glowText(g, tag, h.withHeight(18), Justification::centredRight, sync ? amber : vfd, a * .9f);
@@ -207,7 +208,7 @@ struct DelayLcd final : Panel {
 struct ReverbView final : Panel {
     using Panel::Panel; float t = 0, lv = 0;
     bool moving() override { t += .04f; lv += .25f * (jmin(1.f, proc.tele.rev.load() * 4) - lv); return on("revOn") && lv > .02f; }
-    void paint(Graphics& g) override {
+    void paint(Graphics& g) override { if (off('p')) return;
         const auto r = getLocalBounds().toFloat(); const bool o = on("revOn"); const float a = o ? 1.f : .16f; g.setColour(ice.withAlpha(.045f)); g.fillRect(r); const int ty = (int) val("revType"); const double d = val("revDecay") * .1, sec = ty == 0 ? .5 * std::pow(9.0, d) : ty == 1 ? .8 * std::pow(11.0, d) : .18 * std::pow(6.0, d);
         const auto p = r.reduced(18, 14).withTrimmedBottom(34); const int n = 64; const float pre = val("revPre") * .001f, span = 3.2f;
         for (int i = 0; i < n; ++i) { const float s = span * (float) i / n - pre; const float e = s < 0 ? 0 : std::pow(10.f, -3 * s / (float) sec * .75f); const float rip = .82f + .18f * std::sin((float) i * 2.4f + t * 2.2f) * std::sin((float) i * .7f - t); const float h = jmax(1.5f, p.getHeight() * e * rip);
@@ -422,20 +423,20 @@ struct EqPage final : Page {
     static double fFor(float x) { return 45 * std::pow(18000.0 / 45, (x - left) / width); }
     static float yFor(double db) { return (float) top + Band::yFor(db); }
     void visibilityChanged() override { std::fill(smooth.begin(), smooth.end(), -120.f); }
-    void tick() override { // the spectrum of what the EQ puts out
+    void tick() override { if (off('n')) return;
         const int p = proc.tele.postPos.load(std::memory_order_acquire); std::vector<float> d(size * 2, 0.f); for (int i = 0; i < size; ++i) d[(size_t) i] = proc.tele.post[(size_t) ((p + 8192 - size + i) & 8191)].load(std::memory_order_relaxed);
         window.multiplyWithWindowingTable(d.data(), size); fft.performFrequencyOnlyForwardTransform(d.data(), true); for (int i = 0; i < size / 2; ++i) { const float v = Decibels::gainToDecibels(d[(size_t) i] * 2 / size, -120.f); auto& s = smooth[(size_t) i]; s = v > s ? s + .6f * (v - s) : jmax(v, s - 1.4f); }
         repaint(left, top, width, 440);
     }
     void paint(Graphics& g) override {
         const float a = power.active ? 1.f : .3f;
-        still.draw(g, *this, { 0, 150, 1400, 730 }, (int64) shared.tint.getARGB(), [&](Graphics& back) {
+        if (! off('u'))        still.draw(g, *this, { 0, 150, 1400, 730 }, (int64) shared.tint.getARGB(), [&](Graphics& back) {
         backdrop(back, shared.tint); heading(back, 60, 158, "Graphic EQ", "After the cabinet, before the rack effects", "", shared.tint); const Rectangle<float> box(left, top, width, height); back.setColour(Colour(0xff101114)); back.fillRoundedRectangle(box, 10); back.setColour(Colours::white.withAlpha(.08f)); back.drawRoundedRectangle(box.reduced(.5f), 10, 1);
         back.setFont(semi(13.5f)); for (int db = -12; db <= 12; db += 6) { back.setColour(Colours::white.withAlpha(db == 0 ? .16f : .06f)); back.fillRect((float) left + 46, yFor(db), (float) width - 60, 1.f); back.setColour(Colour(0xff777a82)); back.drawText((db > 0 ? "+" : "") + String(db), left + 8, (int) yFor(db) - 9, 30, 18, Justification::centredRight); }
         });
         g.saveState(); g.reduceClipRegion(left + 46, top + 4, width - 60, 432); const double sr = jmax(8000.0, proc.getSampleRate()); const float x0 = left + 46, x1 = left + width - 14, floorY = (float) top + 436;
         Path sp; sp.startNewSubPath(x0, floorY); for (float x = x0; x <= x1; x += 3) { const double lo = fFor(x) * size / sr, hi = fFor(x + 3) * size / sr; float v = -120; if (hi - lo < 1) { const int k = jlimit(0, size / 2 - 2, (int) lo); v = smooth[(size_t) k] + (float) (lo - k) * (smooth[(size_t) k + 1] - smooth[(size_t) k]); } else for (int k = (int) lo; k <= jmin(size / 2 - 1, (int) hi); ++k) v = jmax(v, smooth[(size_t) k]); v += 3.f * (float) std::log2(fFor(x) / 1000); sp.lineTo(x, jmap(jlimit(-84.f, -12.f, v), -84.f, -12.f, floorY, (float) top + 40)); }
-        sp.lineTo(x1, floorY); sp.closeSubPath(); g.setColour(ice.withAlpha(.13f)); g.fillPath(sp);
+        sp.lineTo(x1, floorY); sp.closeSubPath(); if (! off('p')) { g.setColour(ice.withAlpha(.13f)); g.fillPath(sp); }
         ::dsp::Biquad f[::dsp::eqBands]; for (int i = 0; i < ::dsp::eqBands; ++i) f[i].peak(sr, ::dsp::eqFreq[i], ::dsp::eqQ, bands[i]->getValue()); Path c; for (float x = x0; x <= x1; x += 4) { double m = 1; for (auto& b : f) m *= b.magnitude(sr, jmin(fFor(x), sr * .49)); const Point<float> q(x, yFor(20 * std::log10(m))); if (x <= x0) c.startNewSubPath(q); else c.lineTo(q); }
         g.setColour(shared.tint.withAlpha(.16f * a)); g.strokePath(c, PathStrokeType(8, PathStrokeType::curved)); g.setColour(shared.tint.withAlpha(a)); g.strokePath(c, PathStrokeType(2.4f, PathStrokeType::curved)); g.restoreState();
     }
@@ -467,16 +468,16 @@ struct FxView final : Panel {
 struct FxPage final : Page {
     struct Unit final : Component {
         Unit(FxPage& o, Shared& s, int i) : owner(o), id(i), dev(layout::racks[i - 1]), img(named("rack_" + String(dev.key) + "_jpg")) {
-            setOpaque(true); setTitle(dev.name); auto& p = o.proc; panel.reset(i == 1 ? (Panel*) new ChorusScope(p) : i == 2 ? (Panel*) new DelayLcd(p) : i == 3 ? (Panel*) new ReverbView(p) : (Panel*) new FxView(p, i)); panel->watch.push_back(dev.on); addAndMakeVisible(*panel); panel->setBounds(layout::windowX, layout::windowY, layout::windowW, layout::windowH);
+            setOpaque(! off('o')); setTitle(dev.name); auto& p = o.proc; panel.reset(i == 1 ? (Panel*) new ChorusScope(p) : i == 2 ? (Panel*) new DelayLcd(p) : i == 3 ? (Panel*) new ReverbView(p) : (Panel*) new FxView(p, i)); panel->watch.push_back(dev.on); addAndMakeVisible(*panel); panel->setBounds(layout::windowX, layout::windowY, layout::windowW, layout::windowH);
             for (int k = 0; k < dev.numKnobs; ++k) { const auto& q = layout::fxKnobs[dev.knob + k]; auto* n = knobs.add(new Knob(p, s, q.id, q.label, q.d, Knob::rendered, q.strip)); addAndMakeVisible(n); n->place(q.x, q.y); panel->watch.push_back(q.id); }
             for (int k = 0; k < dev.numButtons; ++k) { const auto& b = layout::fxButtons[dev.button + k]; auto* q = pushes.add(new Push(p, s, { "rack", b.id, b.label, b.x, b.y, b.value, b.color })); addAndMakeVisible(q); q->setBounds(b.x - 30, b.y - 24, 60, 48); if (String(b.id) == "dlyTap") { q->onClick = [&o] { if (o.onTap) o.onTap(); }; q->setTooltip("Tap a tempo: left = quarter, right = dotted eighth"); } else panel->watch.push_back(b.id); }
             Badge* c[] = { &up, &cross, &down }; for (int k = 0; k < 3; ++k) { addAndMakeVisible(c[k]); c[k]->setBounds(1363, 62 + k * 40, 35, 35); } cross.onClick = [this] { owner.change(id, 0); }; up.onClick = [this] { owner.change(id, -1); }; down.onClick = [this] { owner.change(id, 1); };
         }
-        void paint(Graphics& g) override { const Painting on(*this); img.draw(g, getLocalBounds().toFloat()); }
+        void paint(Graphics& g) override { if (off('u')) return; const Painting on(*this); img.draw(g, getLocalBounds().toFloat()); }
         FxPage& owner; const int id; const layout::Device& dev; Sprite img; std::unique_ptr<Panel> panel; OwnedArray<Knob> knobs; OwnedArray<Push> pushes; Badge up { Badge::up, "Move up (earlier in the signal)" }, cross { Badge::remove, "Take out of the rack" }, down { Badge::down, "Move down (later in the signal)" };
     };
     struct Bay final : Button { // an empty space
-        Bay(FxPage& o) : Button("Add a rack unit"), owner(o) { setOpaque(true); setMouseCursor(MouseCursor::PointingHandCursor); onClick = [this] { owner.menu(*this); }; } FxPage& owner;
+        Bay(FxPage& o) : Button("Add a rack unit"), owner(o) { setOpaque(! off('o')); setMouseCursor(MouseCursor::PointingHandCursor); onClick = [this] { owner.menu(*this); }; } FxPage& owner;
         void paintButton(Graphics& g, bool over, bool) override { const Painting here(*this); owner.blank.draw(g, getLocalBounds().toFloat()); const auto r = Rectangle<float>(300, 58).withCentre(getLocalBounds().toFloat().getCentre()); g.setColour(over ? amber.withAlpha(.16f) : Colours::black.withAlpha(.28f)); g.fillRoundedRectangle(r, 9); const Colour c = over ? amber : Colour(0xffa9abb2); g.setColour(c.withAlpha(.7f)); g.drawRoundedRectangle(r, 9, 1.3f); g.setColour(c); g.setFont(semi(21)); g.drawText("+   ADD A RACK UNIT", r, Justification::centred); }
     };
     FxPage(RackProcessor& p, Shared& s) : proc(p), shared(s), blank(named("rack_blank_jpg")) {
@@ -499,7 +500,7 @@ struct FxPage final : Page {
     }
     void paint(Graphics& g) override { g.setColour(Colour(0xff08080a)); g.fillRect(0, 150, 1400, 730); }
     void mouseWheelMove(const MouseEvent&, const MouseWheelDetails& w) override { if (height > 720) scrollTo(offset - roundToInt(w.deltaY * 420)); }
-    void tick() override { sync(); for (int id : order) if (auto& u = units[(size_t) id]; u != nullptr && u->getBottom() > offset && u->getY() < offset + 720) u->panel->tick(); }
+    void tick() override { sync(); for (int id : order) if (auto& u = units[(size_t) id]; u != nullptr && u->getBottom() > offset && u->getY() < offset + 720) if (! off('n')) u->panel->tick(); }
     struct Scroller final : ScrollBar::Listener { explicit Scroller(FxPage& p) : o(p) {} FxPage& o; void scrollBarMoved(ScrollBar*, double y) override { if (roundToInt(y) != o.offset) o.scrollTo(roundToInt(y)); } } scroller { *this };
     RackProcessor& proc; Shared& shared; Sprite blank; Component holder, strip; ScrollBar bar { true }; std::array<std::unique_ptr<Unit>, layout::numRacks + 1> units; OwnedArray<Bay> bays; std::vector<int> order; bool ready = false; int offset = 0, height = 720; std::function<void()> onTap;
 };

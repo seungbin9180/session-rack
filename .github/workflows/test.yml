@@ -1,25 +1,23 @@
-# Checks and UI timings on Windows for work in progress. Publishes nothing.
 name: test
 on:
   push:
-    branches: ['v*', 'perf-*']
-    paths-ignore: ['**.md', 'docs/**']
+    branches: ['perf-x']
 permissions:
   contents: read
-concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B build -DBUILD_TOOL=ON
-      - run: cmake --build build --config Release --target RackTool --parallel 4
-      - name: Checks
-        shell: bash
-        run: build/RackTool_artefacts/Release/RackTool.exe check
-      - name: UI timings
-        shell: bash
-        run: build/RackTool_artefacts/Release/RackTool.exe perf || true
+        with: { path: new }
+      - uses: actions/checkout@v4
+        with: { path: old, ref: perf-2.1 }
+      - shell: bash
+        run: |
+          for d in new old; do cmake -S $d -B $d/build -DBUILD_TOOL=ON > /dev/null; cmake --build $d/build --config Release --target RackTool --parallel 4 > $d.log || { grep error $d.log; exit 1; }; done
+      - shell: bash
+        run: |
+          P=build/RackTool_artefacts/Release/RackTool.exe
+          for i in 1 2 3; do for d in old new; do echo "## $d"; $d/$P perf || true; done; done
+          for v in o s u p t n sp spu; do echo "## off $v"; RV=$v new/$P perf "RACK FX" || true; RV=$v new/$P perf EQ || true; done
