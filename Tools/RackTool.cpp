@@ -13,6 +13,8 @@ static void run(RackProcessor& p, const AudioBuffer<float>& di, AudioBuffer<floa
 #if JUCE_WINDOWS
  #define NOMINMAX
  #include <windows.h>
+ #undef near // windows.h defines these as macros
+ #undef far
 static double cpuSeconds() { FILETIME a, b, k, u; GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u); const auto t = [](FILETIME f) { return (double) (((unsigned long long) f.dwHighDateTime << 32) | f.dwLowDateTime) * 1.0e-7; }; return t(k) + t(u); }
 #else
 static double cpuSeconds() { return (double) clock() / CLOCKS_PER_SEC; }
