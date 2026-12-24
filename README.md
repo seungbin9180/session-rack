@@ -1,9 +1,12 @@
 # Session Rack
 
-랙 형식의 스튜디오 기타 앰프 시뮬레이터입니다 (VST3 / AU / Standalone, JUCE 8).
-80~90년대 LA 세션 랙 톤과 서울 세션 톤, 두 갈래의 소리를 한 랙에서 만듭니다.
+스튜디오 기타 앰프 시뮬레이터입니다 (VST3 / AU / Standalone, JUCE 8).
+클래식 앰프 8종, 캐비넷 8종, 마이크 2개, 페달, 스튜디오 랙 이펙트를 한 플러그인에 담았습니다.
 
-![Session Rack](docs/screenshot.png)
+![앰프](docs/amp.jpg)
+![캐비넷](docs/cab.jpg)
+![페달](docs/pedals.jpg)
+![랙](docs/rack.jpg)
 
 ## 다운로드
 
@@ -16,25 +19,41 @@
 - Windows: "추가 정보" → "실행"
 - Mac: 한 번 열어서 막히면 시스템 설정 → 개인정보 보호 및 보안 → "그래도 열기"
 
-## 신호 흐름
+## 화면 구성
 
-`IN → Gate → Comp → Boost → Drive → 3채널 튜브 프리앰프 → 파워앰프(sag) → 캐비넷+마이크 → Chorus → Dual Delay → Reverb → OUT`
+위쪽 아이콘으로 페이지를 바꿉니다. 소리는 왼쪽에서 오른쪽 순서로 흐릅니다.
 
-| 랙 | 내용 |
+| 페이지 | 내용 |
 |---|---|
-| FRONT END | 콤프, 클린 부스터, 오버드라이브, 노이즈 게이트 |
-| SESSION TUBE | Clean / Crunch / Lead. 톤스택은 실제 회로식, 게인단은 바이어스가 움직이는 삼극관 모델, 4배 오버샘플링 |
-| CABINET ROOM | 캐비넷 4종 × 마이크 3종. 창 안의 마이크를 끌면 위치와 거리가 바뀝니다. 외부 IR(WAV) 로드 가능 |
-| SPACE CHORUS | 1~4 모드 디멘션 계열 스테레오 코러스 |
-| DUAL DELAY 3000 | 좌우 독립 타임, 템포 싱크, 탭 템포 |
-| STUDIO VERB | 플레이트 / 홀 / 룸 |
+| PEDALS | 콤프레서, 클린 부스터, 오버드라이브. 풋스위치를 눌러 켜고 끕니다 |
+| AMP | 아래 사진을 눌러 앰프 선택. TIGHT(저역 단단함), HARMONICS(배음), DEPTH(저역 무게), SAG(눌림) |
+| CAB | 아래 사진을 눌러 캐비넷 선택. 마이크 A/B를 끌어서 위치와 거리를 바꿉니다. 외부 IR(WAV) 로드 가능 |
+| RACK FX | 스테레오 코러스, 듀얼 딜레이, 리버브 |
+
+## 앰프
+
+| 이름 | 참고한 계열 | 성격 |
+|---|---|---|
+| Blackline 65 | Fender Twin / Super Reverb | 유리알 클린 |
+| Class A 30 | Vox AC30 Top Boost | 찰랑이는 엣지 |
+| Brit 59 | Marshall Plexi | 열린 크런치 |
+| Brit 800 | Marshall JCM800 | 미드가 앞서는 록 |
+| Santa Cruz OD | Dumble Overdrive Special | 부드럽게 노래하는 드라이브 |
+| Mark Lead | Mesa/Boogie Mark IIC+ | 단단한 리드 |
+| Rectify 100 | Mesa/Boogie Dual Rectifier | 두꺼운 하이게인 |
+| Block 51 | Peavey 5150 | 빠르고 공격적인 하이게인 |
+
+## 캐비넷과 마이크
+
+US 4x10 Open(Super Reverb), UK 2x12 Blue(AC30), UK 4x12 Green(Greenback), US 4x12 V30(Rectifier), Boutique 1x12(EVM12L), US 2x12 Twin, UK 4x12 T75(1960A), Tweed 1x12.
+마이크는 Dynamic 57 / 421, Ribbon 121, Condenser 87 / 184 계열입니다.
 
 ## 사용법
 
-- 노브: 위아래로 드래그, Shift+드래그는 미세 조절, 더블클릭은 기본값
+- 노브: 드래그, 더블클릭하면 기본값
 - 가운데 이름을 누르면 프리셋 목록. SAVE로 저장한 톤은 `문서/Session Rack Presets`에 들어갑니다
 - 창 오른쪽 아래 모서리로 크기 조절
-- 입력은 세게 쳤을 때 IN 미터가 주황색에 살짝 닿는 정도가 기준입니다
+- 입력은 세게 쳤을 때 INPUT 미터가 주황색에 살짝 닿는 정도가 기준입니다
 
 ## 빌드
 
@@ -48,9 +67,9 @@ cmake --build build --config Release
 `main`에 푸시하면 GitHub Actions가 Windows/macOS 설치 파일을 만들고 검사한 뒤 Releases에 올립니다.
 
 UI 이미지는 전부 `Art/`의 스크립트로 Blender Cycles에서 렌더링한 것입니다.
-순서: `layout.py` → `ink.js` → `render.py` → `pack.py`.
+순서: `layout.py` → `ink.js` → `render.py`, `scenes.py` → `pack.py`.
 
 ## 라이선스와 고지
 
 JUCE는 AGPLv3 또는 상용 라이선스입니다. 배포하려면 둘 중 하나의 조건을 따라야 합니다. 폰트: Barlow Condensed와 DSEG(OFL), Yellowtail(Apache 2.0).
-특정 연주자나 제조사와 제휴하거나 보증받은 제품이 아니며, 실제 장비를 캡처한 것이 아니라 공개된 장비 정보를 참고해 새로 설계한 소리입니다.
+표에 적힌 앰프, 스피커, 마이크 이름은 각 소유자의 상표이며 어떤 계열을 참고했는지 설명하기 위해서만 썼습니다. 특정 연주자나 제조사와 제휴하거나 보증받은 제품이 아니며, 실제 장비를 캡처한 것이 아니라 공개된 장비 정보를 참고해 새로 설계한 소리입니다.

@@ -1,5 +1,6 @@
 #include "Processor.h"
 #include "Editor.h"
+#include "Layout.h"
 using APVTS = juce::AudioProcessorValueTreeState;
 
 static APVTS::ParameterLayout makeLayout() {
@@ -20,12 +21,15 @@ static APVTS::ParameterLayout makeLayout() {
     sw("compOn", "Comp On", true); knob("compSustain", "Comp Sustain", 4.6f); knob("compAttack", "Comp Attack", 4.5f); knob("compLevel", "Comp Level", 5);
     sw("boostOn", "Boost On", false); knob("boostGain", "Boost Gain", 3);
     sw("drvOn", "Drive On", false); knob("drvDrive", "Drive", 4); knob("drvTone", "Drive Spectrum", 5); knob("drvLevel", "Drive Level", 5);
-    choice("channel", "Amp Channel", { "Clean", "Crunch", "Lead" }, 0);
+    juce::StringArray ampNames, cabNames; for (auto& a : layout::amps) ampNames.add(a.name); for (auto& c : layout::cabs) cabNames.add(c.name); const juce::StringArray micNames { "Dynamic 57", "Ribbon 121", "Condenser 87", "Dynamic 421", "Condenser 184" };
+    choice("ampModel", "Amp Model", ampNames, 0);
     knob("gain", "Amp Gain", 3.6f); knob("bass", "Amp Bass", 4); knob("mid", "Amp Middle", 4.6f); knob("treble", "Amp Treble", 6.6f); knob("presence", "Amp Presence", 5.4f); knob("master", "Amp Master", 4);
-    sw("bright", "Amp Bright", true); sw("fat", "Amp Fat", false); knob("sag", "Power Sag", 3);
-    sw("cabOn", "Cab On", true); choice("cabType", "Cabinet", { "4x10 US Open", "2x12 UK Blue", "4x12 UK Green", "4x12 V-Thirty" }, 1); choice("micType", "Microphone", { "Dynamic 57", "Ribbon 121", "Condenser 87" }, 0);
-    knob("micPos", "Mic Position", 4.2f); knob("micDist", "Mic Distance", 1); knob("cabRoom", "Cab Room", 1.5f); sw("userIR", "User IR", false);
-    unit("loCut", "Low Cut", 20, 400, 100, 75, " Hz", 0); unit("hiCut", "High Cut", 2000, 20000, 8000, 12000, " Hz", 0);
+    sw("bright", "Amp Bright", true); sw("fat", "Amp Fat", false); knob("sag", "Power Sag", 2.5f); knob("tight", "Amp Tight", 5); knob("depth", "Amp Depth", 5); knob("harmonics", "Amp Harmonics", 4);
+    sw("cabOn", "Cab On", true); choice("cabType", "Cabinet", cabNames, 1); choice("micType", "Mic A Type", micNames, 0);
+    sw("micAOn", "Mic A On", true); knob("micPos", "Mic A Position", 4.2f); knob("micDist", "Mic A Distance", 1); unit("micLvl", "Mic A Level", -24, 12, -6, 0, " dB", 1); unit("micPan", "Mic A Pan", -100, 100, 0, 0, "", 0);
+    sw("micBOn", "Mic B On", false); choice("micBType", "Mic B Type", micNames, 1); knob("micBPos", "Mic B Position", 5); knob("micBDist", "Mic B Distance", 1); unit("micBLvl", "Mic B Level", -24, 12, -6, 0, " dB", 1); unit("micBPan", "Mic B Pan", -100, 100, 0, 0, "", 0); sw("micBPhase", "Mic B Phase", false);
+     knob("cabRoom", "Cab Room", 1.5f); sw("userIR", "User IR", false);
+    unit("loCut", "Low Cut", 20, 400, 100, 80, " Hz", 0); unit("hiCut", "High Cut", 2000, 20000, 8000, 12000, " Hz", 0);
     sw("choOn", "Chorus On", true); choice("choMode", "Chorus Mode", { "1", "2", "3", "4" }, 1); knob("choRate", "Chorus Rate", 3.4f); knob("choDepth", "Chorus Depth", 4.4f); knob("choMix", "Chorus Mix", 5);
     sw("dlyOn", "Delay On", true); sw("dlySync", "Delay Sync", false); unit("dlyTimeL", "Delay Time L", 10, 1500, 350, 380, " ms", 0); unit("dlyTimeR", "Delay Time R", 10, 1500, 350, 285, " ms", 0);
     knob("dlyFb", "Delay Feedback", 2.6f); knob("dlyMod", "Delay Mod", 2.4f); knob("dlyTone", "Delay Tone", 5); knob("dlyMix", "Delay Mix", 2.6f);
@@ -51,10 +55,10 @@ void RackProcessor::prepareToPlay(double rate, int block) {
     os = std::make_unique<juce::dsp::Oversampling<float>>(1, order, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true);
     os->initProcessing((size_t) block); const double fo = fs * (double) (1 << order);
     gate.prepare(fs); comp.prepare(fs); drive.prepare(fo); amp.prepare(fo); chorus.prepare(fs); delay.prepare(fs); reverb.prepare(fs);
-    lo1.reset(); hi1.reset(); loFirst.reset(); outDcL.set(fs, 8); outDcR.set(fs, 8); outDcL.reset(); outDcR.reset();
+    for (int c = 0; c < 2; ++c) { lo[c].reset(); hi[c].reset(); } loFirst.reset(); outDcL.set(fs, 8); outDcR.set(fs, 8); outDcL.reset(); outDcR.reset();
     for (int i = 0; i < sCount; ++i) sm[(size_t) i].prepare(i == sBoost || i == sDrv ? fo : fs, i == sGate || i == sTuner ? 8 : 18);
-    mono.setSize(1, block); wet.setSize(1, block);
-    conv.prepare({ fs, (juce::uint32) block, 1 });
+    mono.setSize(1, block); wet.setSize(2, block);
+    conv.prepare({ fs, (juce::uint32) block, 2 });
     refreshCab(true);
     setLatencySamples(juce::roundToInt(os->getLatencyInSamples()));
 }
@@ -74,9 +78,9 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
     if (isNonRealtime()) refreshCab(false);
     double bpm = tapBpm; if (auto* ph = getPlayHead()) if (auto p = ph->getPosition()) if (auto b = p->getBpm()) if (*b > 20) bpm = *b; tele.bpm = bpm;
 
-    dsp::AmpParams ap; ap.channel = (int) get("channel"); ap.gain = get("gain") * .1; ap.bass = get("bass") * .1; ap.mid = get("mid") * .1; ap.treble = get("treble") * .1; ap.presence = get("presence") * .1; ap.master = get("master") * .1; ap.sag = get("sag") * .1; ap.bright = get("bright") > .5f; ap.fat = get("fat") > .5f;
+    dsp::AmpParams ap; ap.model = (int) get("ampModel"); ap.tight = get("tight") * .1; ap.depth = get("depth") * .1; ap.harm = get("harmonics") * .1; ap.gain = get("gain") * .1; ap.bass = get("bass") * .1; ap.mid = get("mid") * .1; ap.treble = get("treble") * .1; ap.presence = get("presence") * .1; ap.master = get("master") * .1; ap.sag = get("sag") * .1; ap.bright = get("bright") > .5f; ap.fat = get("fat") > .5f;
     amp.set(ap); drive.tone(get("drvTone") * .1);
-    lo1.pass(fs, get("loCut"), .707, true); hi1.pass(fs, get("hiCut"), .707, false);
+    for (int c = 0; c < 2; ++c) { lo[c].pass(fs, get("loCut"), .707, true); hi[c].pass(fs, get("hiCut"), .707, false); }
     const auto s = [this](S i, double v) { sm[(size_t) i].set(v); }; const auto on = [this](const char* id) { return get(id) > .5f ? 1.0 : 0.0; };
     s(sIn, dsp::dB(get("inGain"))); s(sOut, dsp::dB(get("outGain"))); s(sGate, on("gateOn")); s(sComp, on("compOn")); s(sBoost, on("boostOn")); s(sBoostG, 0); s(sDrv, on("drvOn")); s(sCab, on("cabOn"));
     s(sCho, on("choOn")); s(sChoMix, get("choMix") * .1); s(sDly, on("dlyOn")); s(sDlyMix, std::pow(get("dlyMix") * .1, 1.3)); s(sFb, get("dlyFb") * .095); s(sRev, on("revOn") * std::pow(get("revMix") * .1, 1.4) * 1.3); s(sTuner, on("tuner"));
@@ -107,10 +111,10 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
             u[i] = (float) amp.process(v);
         }
         os->processSamplesDown(block);
-        wet.copyFrom(0, 0, mono, 0, 0, n); juce::dsp::AudioBlock<float> wb(wet.getArrayOfWritePointers(), 1, (size_t) n); conv.process(juce::dsp::ProcessContextReplacing<float>(wb));
-        const float* wv = wet.getReadPointer(0); float* o0 = buf.getWritePointer(0, off); float* o1 = nout > 1 ? buf.getWritePointer(1, off) : nullptr;
+        for (int c = 0; c < 2; ++c) wet.copyFrom(c, 0, mono, 0, 0, n); juce::dsp::AudioBlock<float> wb(wet.getArrayOfWritePointers(), 2, (size_t) n); conv.process(juce::dsp::ProcessContextReplacing<float>(wb));
+        const float *wl = wet.getReadPointer(0), *wr = wet.getReadPointer(1); float* o0 = buf.getWritePointer(0, off); float* o1 = nout > 1 ? buf.getWritePointer(1, off) : nullptr;
         for (int i = 0; i < n; ++i) {
-            const double c = sm[sCab].next(), filtered = hi1.process(lo1.process(wv[i])); double L = x[i] + c * (filtered - x[i]), R = L;
+            const double c = sm[sCab].next(), fl = hi[0].process(lo[0].process(wl[i])), fr = hi[1].process(lo[1].process(wr[i])); double L = x[i] + c * (fl - x[i]), R = x[i] + c * (fr - x[i]);
             const double ch = sm[sCho].next() * sm[sChoMix].next(); chorus.process(L, R, cm, cr, cd, ch);
             const double dOn = sm[sDly].next(); { double dL = L * dOn, dR = R * dOn; const double sL = dL, sR = dR; delay.process(dL, dR, sm[sFb].next(), dm, sm[sDlyMix].next()); L += dL - sL; R += dR - sR; }
             reverb.process(L, R, sm[sRev].next());
@@ -125,17 +129,19 @@ void RackProcessor::processBlock(juce::AudioBuffer<float>& buf, juce::MidiBuffer
     hold(tele.in, pin); hold(tele.out, pout); hold(tele.gr, (float) gr); hold(tele.dly, (float) delay.lvl); hold(tele.rev, (float) reverb.lvl); tele.heat = (float) amp.heat; tele.lfo = (float) chorus.lfo;
 }
 
-void RackProcessor::applyIR(std::vector<float>&& h, double sr) {
-    juce::AudioBuffer<float> b(1, (int) h.size()); b.copyFrom(0, 0, h.data(), (int) h.size());
-    conv.loadImpulseResponse(std::move(b), sr, juce::dsp::Convolution::Stereo::no, juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
+void RackProcessor::applyIR(const std::vector<float>& l, const std::vector<float>& r, double sr) {
+    juce::AudioBuffer<float> b(2, (int) l.size()); b.copyFrom(0, 0, l.data(), (int) l.size()); b.copyFrom(1, 0, r.data(), (int) r.size());
+    conv.loadImpulseResponse(std::move(b), sr, juce::dsp::Convolution::Stereo::yes, juce::dsp::Convolution::Trim::no, juce::dsp::Convolution::Normalise::no);
 }
 void RackProcessor::refreshCab(bool force) {
     const juce::ScopedLock sl(irLock);
     if (! cabLoaded && ! force) return; // not prepared yet
     const bool user = get("userIR") > .5f && ! userIr.empty();
-    dsp::CabSpec s; s.cab = (int) get("cabType"); s.mic = (int) get("micType"); s.pos = get("micPos") * .1; s.dist = get("micDist") * .1; s.room = get("cabRoom") * .1;
+    dsp::CabSpec s; s.cab = (int) get("cabType"); s.room = get("cabRoom") * .1;
+    s.mic[0] = { get("micAOn") > .5f, (int) get("micType"), get("micPos") * .1, get("micDist") * .1, get("micLvl"), get("micPan") * .01, false };
+    s.mic[1] = { get("micBOn") > .5f, (int) get("micBType"), get("micBPos") * .1, get("micBDist") * .1, get("micBLvl"), get("micBPan") * .01, get("micBPhase") > .5f };
     if (! force && loadedKind == (int) user && (user ? loadedPath == userIrPath : s == loadedCab)) return;
-    if (user) applyIR(std::vector<float>(userIr), userIrRate); else applyIR(dsp::makeCab(s, fs), fs);
+    if (user) applyIR(userIr, userIr, userIrRate); else { const auto h = dsp::makeCab(s, fs); applyIR(h[0], h[1], fs); }
     loadedKind = user; loadedCab = s; loadedPath = userIrPath; cabLoaded = true;
 }
 bool RackProcessor::loadUserIR(const juce::File& f) {
@@ -173,9 +179,14 @@ bool RackProcessor::loadPreset(const juce::File& f) {
     apvts.state.setProperty("preset", f.getFileNameWithoutExtension(), nullptr); return true;
 }
 void RackProcessor::getStateInformation(juce::MemoryBlock& m) { if (auto x = apvts.copyState().createXml()) copyXmlToBinary(*x, m); }
+// 1.0 had three channels instead of amp models: map them onto the closest amp.
+void RackProcessor::migrate(juce::XmlElement& x) const {
+    if (x.getChildByAttribute("id", "ampModel") != nullptr) return;
+    if (auto* c = x.getChildByAttribute("id", "channel")) { const int old = juce::roundToInt(c->getDoubleAttribute("value")); auto* n = x.createNewChildElement(c->getTagName()); n->setAttribute("id", "ampModel"); n->setAttribute("value", old == 0 ? 0 : old == 1 ? 3 : 5); }
+}
 void RackProcessor::setStateInformation(const void* d, int n) {
     auto x = getXmlFromBinary(d, n); if (x == nullptr || ! x->hasTagName(apvts.state.getType())) return;
-    apvts.replaceState(juce::ValueTree::fromXml(*x)); const auto path = apvts.state.getProperty("irPath").toString();
+    migrate(*x); apvts.replaceState(juce::ValueTree::fromXml(*x)); const auto path = apvts.state.getProperty("irPath").toString();
     if (path.isNotEmpty() && juce::File::isAbsolutePath(path)) loadUserIR(juce::File(path));
 }
 juce::AudioProcessorEditor* RackProcessor::createEditor() { return new RackEditor(*this); }

@@ -53,16 +53,16 @@ public:
 private:
     void timerCallback() override { refreshCab(false); }
     void refreshCab(bool force);
-    void applyIR(std::vector<float>&&, double sr);
+    void applyIR(const std::vector<float>& left, const std::vector<float>& right, double sr);
     float get(const char* id) const { return raw.find(std::string_view(id))->second->load(); /* no allocation on the audio thread */ }
     std::map<std::string, std::atomic<float>*, std::less<>> raw;
     juce::CriticalSection irLock;
     dsp::CabSpec loadedCab; bool cabLoaded = false; int loadedKind = -1; juce::String loadedPath;
-    std::vector<float> userIr; double userIrRate = 48000; juce::String userIrPath;
+    std::vector<float> userIr; void migrate(juce::XmlElement&) const; double userIrRate = 48000; juce::String userIrPath;
 
     double fs = 48000, tapBpm = 120;
     dsp::Gate gate; dsp::Comp comp; dsp::Drive drive; dsp::Amp amp; dsp::Chorus chorus; dsp::StereoDelay delay; dsp::Reverb reverb;
-    dsp::Biquad lo1, hi1; dsp::OnePole outDcL, outDcR, loFirst;
+    dsp::Biquad lo[2], hi[2]; dsp::OnePole outDcL, outDcR, loFirst;
     enum S { sIn, sOut, sGate, sComp, sBoost, sBoostG, sDrv, sCab, sCho, sChoMix, sDly, sDlyMix, sFb, sRev, sTuner, sCount };
     std::array<dsp::Smooth, sCount> sm;
     std::unique_ptr<juce::dsp::Oversampling<float>> os;

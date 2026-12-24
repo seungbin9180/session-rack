@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <tuple>
 #include <vector>
 
 namespace dsp {
@@ -53,6 +54,9 @@ struct ToneStack {
     static Parts american() { return { 250e3, 250e3, 10e3, 100e3, 250e-12, 100e-9, 47e-9 }; }
     static Parts british() { return { 220e3, 1e6, 25e3, 33e3, 470e-12, 22e-9, 22e-9 }; }
     static Parts lead() { return { 250e3, 1e6, 25e3, 47e3, 500e-12, 22e-9, 22e-9 }; }
+    static Parts classA() { return { 1e6, 1e6, 10e3, 100e3, 56e-12, 22e-9, 22e-9 }; }
+    static Parts boutique() { return { 250e3, 250e3, 25e3, 100e3, 330e-12, 100e-9, 47e-9 }; }
+    static Parts modern() { return { 250e3, 1e6, 25e3, 39e3, 500e-12, 20e-9, 20e-9 }; }
     double b[4] { 1, 0, 0, 0 }, a[4] { 1, 0, 0, 0 }, z[3] {};
     static void analog(const Parts& p, double l, double m, double t, double* B, double* A) {
         auto [R1, R2, R3, R4, C1, C2, C3] = p; const double c12 = C1 * C2, c13 = C1 * C3, c23 = C2 * C3, c123 = c12 * C3;
@@ -137,47 +141,74 @@ struct Drive {
     }
 };
 
-struct AmpParams { int channel = 0; double gain = .5, bass = .5, mid = .5, treble = .5, presence = .5, master = .5, sag = .3; bool bright = false, fat = false; };
+struct AmpParams { int model = 0; double gain = .5, bass = .5, mid = .5, treble = .5, presence = .5, master = .5, sag = .3, tight = .5, depth = .5, harm = .4; bool bright = false, fat = false; };
+
+// One row per amplifier. Stages run in order; `stackAt` says after which stage the passive tone stack sits
+// (American circuits put it before the gain control, British ones after the last stage).
+struct AmpModel {
+    ToneStack::Parts (*parts)(); int stages, stackAt; double tightLo, tightHi; double preF, preQ, preDb; double in; double gLo, gHi; double sg[4]; double bias[4]; double hp[4]; double lp;
+    double voiceF, voiceQ, voiceDb, stackGain; double power, depthF, depthDb, presF, crossover, trim; };
+inline const AmpModel& ampModel(int i) {
+    static const AmpModel m[] = {
+    //  stack                 st at  tight Hz   pre-EQ          in   gain range   per-stage gain           bias                      coupling Hz        lp     voice            sg    pwr  depth      pres  xo   trim
+    { ToneStack::american,  2, 1,  25,  90,  500, .7, 0.0,  2.2, .15, 4.6,  { 1, 1, 1, 1 },         { .00, .08, 0, 0 },       { 18, 28, 0, 0 },  13000, 420, .5, 4.5,   6.0, .20,  95, 1.5,  3000, .02, .95 },
+    { ToneStack::classA,    2, 1,  35, 120,  900, .6, 2.0,  2.8, .22, 9.0,  { 1, 1, 1, 1 },         { .05, .18, 0, 0 },       { 25, 40, 0, 0 },  12000, 700, .5, 3.0,   4.2, .42, 100, 1.0,  2600, .00, .40 },
+    { ToneStack::british,   3, 3,  45, 170,  750, .5, 2.5,  3.6, .25, 11.0, { 1, 1, 1.7, 1 },       { .04, -.14, .12, 0 },    { 20, 45, 45, 0 }, 11500, 650, .6, 2.5,   3.1, .32, 100, 2.0,  2900, .02, .20 },
+    { ToneStack::british,   3, 3,  60, 230,  800, .5, 4.0,  4.4, .50, 20.0, { 1, 1, 2.2, 1 },       { .04, -.28, .16, 0 },    { 25, 80, 60, 0 }, 11000, 720, .6, 3.5,   3.1, .28, 105, 2.5,  3000, .03, .155 },
+    { ToneStack::boutique,  4, 1,  45, 150,  620, .5, 3.0,  2.6, .60, 22.0, { 1, 1, 1.9, 1.3 },     { .02, .20, .14, -.06 },  { 20, 60, 70, 40}, 7800,  560, .6, 4.0,   5.0, .22,  95, 2.0,  2700, .02, .30 },
+    { ToneStack::lead,      4, 1,  75, 260,  850, .5, 4.5,  3.4, 1.1, 60.0, { 1, 1, 2.6, 1.8 },     { .04, -.12, .22, -.20 }, { 40, 120, 110,70},9500,  750, .6, 3.5,   5.2, .20,  88, 4.0,  3200, .03, .19 },
+    { ToneStack::modern,    4, 4,  70, 240,  700, .5, 3.0,  5.2, .75, 42.0, { 1, 1, 3.2, 2.0 },     { .05, -.10, .30, -.32 }, { 30, 110, 90, 60},9800,  600, .7, 1.5,   3.0, .18,  82, 5.0,  3300, .04, .155 },
+    { ToneStack::modern,    4, 4,  85, 290,  900, .5, 5.0,  5.6, .95, 56.0, { 1, 1, 3.0, 2.3 },     { .04, -.16, .24, -.24 }, { 45, 130, 120,80},10000, 800, .6, 3.0,   3.0, .18,  92, 4.5,  3100, .03, .135 } };
+    return m[i < 0 || i > 7 ? 0 : i];
+}
+
+// Adds 2nd and 3rd harmonics that follow the playing level (Chebyshev shaping of the mid band), so clean notes
+// get tube colour too and a hard-driven tone gains bite rather than fizz.
+struct Harmonics {
+    OnePole hp, lp, out, top; double env = 0, ea = 0, er = 0;
+    void prepare(double fs) { hp.set(fs, 240); lp.set(fs, 2600); out.set(fs, 420); top.set(fs, 7200); ea = 1 - std::exp(-1 / (fs * .002)); er = 1 - std::exp(-1 / (fs * .050)); hp.reset(); lp.reset(); out.reset(); top.reset(); env = 0; }
+    double process(double x, double amount) {
+        const double b = lp.lp(hp.hp(x)), d = std::abs(b); env += (d > env ? ea : er) * (d - env);
+        const double u = clamp(b / (env * 1.25 + 1e-6), -1, 1);
+        return x + amount * top.lp(out.hp(env * (.80 * (2 * u * u - 1) + .55 * (4 * u * u * u - 3 * u))));
+    }
+};
 
 struct Amp {
-    double fs = 0; Triode v1, v2, v3, v4; ToneStack ts; OnePole hpA, hpB, brightHp, lpOut, dcP; Biquad fat, pres, res, tight, voice; Smooth g, m; double sagEnv = 0; int lastCh = -1; double fade = 1; double heat = 0;
-    AmpParams p;
+    double fs = 0; std::array<Triode, 4> v; ToneStack ts; OnePole brightHp, lpOut, dcP, loSplit; Biquad tight, fat, pre, voice, pres, depth, chug; Harmonics harm; Smooth g, m, h; double sagEnv = 0, fast = 0, slow = 0, fade = 1, heat = 0; int last = -1;
+    AmpParams p; const AmpModel* a = &ampModel(0);
     void prepare(double f) {
-        fs = f; v1.prepare(f, 18, 13000); v2.prepare(f, 28, 11000); v3.prepare(f, 45, 10000); v4.prepare(f, 60, 9000);
-        g.prepare(f, 15); m.prepare(f, 15); lpOut.set(f, 15000); dcP.set(f, 14); ts.reset(); for (auto* q : { &fat, &pres, &res, &tight, &voice }) q->reset(); sagEnv = 0; lastCh = -1;
+        fs = f; for (auto* s : { &g, &m, &h }) s->prepare(f, 15); lpOut.set(f, 15000); dcP.set(f, 14); loSplit.set(f, 170); harm.prepare(f); last = -1; clear();
     }
+    void clear() { ts.reset(); for (auto* q : { &tight, &fat, &pre, &voice, &pres, &depth, &chug }) q->reset(); for (auto& s : v) s.reset(); brightHp.reset(); loSplit.reset(); sagEnv = fast = slow = 0; }
     void set(const AmpParams& n) {
-        if (n.channel != lastCh) { fade = 0; lastCh = n.channel; } p = n;
-        const ToneStack::Parts parts[] = { ToneStack::american(), ToneStack::british(), ToneStack::lead() };
-        ts.set(fs, parts[p.channel], p.bass, p.mid, p.treble); g.set(p.gain); m.set(p.master);
-        const double hpHz[] = { 30, 75, 150 }; hpA.set(fs, hpHz[p.channel]); hpB.set(fs, p.channel == 2 ? 110 : 40); brightHp.set(fs, 1600);
-        fat.peak(fs, 420, .55, p.fat ? 5.5 : 0); pres.shelf(fs, 3000, (p.presence - .35) * 11, true); res.peak(fs, 95, .8, p.channel == 2 ? 2.5 : 1.5);
-        tight.peak(fs, 750, .5, p.channel == 2 ? 4 : p.channel == 1 ? 2 : 0);
-        if (p.channel == 0) voice.peak(fs, 420, .5, 4.5); else voice.peak(fs, 650, .6, p.channel == 1 ? 2.5 : 3.5);
+        p = n; a = &ampModel(n.model);
+        if (n.model != last) { last = n.model; fade = 0; for (int i = 0; i < 4; ++i) v[(size_t) i].prepare(fs, std::max(12.0, a->hp[i]), a->lp); clear(); }
+        ts.set(fs, a->parts(), p.bass, p.mid, p.treble); g.set(p.gain); m.set(p.master); h.set(p.harm);
+        tight.pass(fs, a->tightLo * std::pow(a->tightHi / a->tightLo, p.tight), .75, true); pre.peak(fs, a->preF, a->preQ, a->preDb); fat.peak(fs, 420, .55, p.fat ? 5.5 : 0);
+        voice.peak(fs, a->voiceF, a->voiceQ, a->voiceDb); brightHp.set(fs, 1600);
+        pres.shelf(fs, a->presF, (p.presence - .35) * 11, true); depth.peak(fs, a->depthF * 1.45, .55, a->depthDb + 1.8 + (p.depth - .5) * 13); chug.peak(fs, 1700, .8, .2 + 1.6 * p.tight);
     }
     double process(double x) {
-        const double G = g.next(), M = m.next(); fade += (1 - fade) * (1 / (fs * .012));
-        x = fat.process(x); double y;
-        if (p.channel == 0) {
-            y = v1.process(x * 2.2); y = voice.process(ts.process(y)) * 6.0;
-            const double vol = .10 * std::pow(26.0, G); const double top = p.bright ? brightHp.hp(y) * (.42 * (1 - G)) : 0;
-            y = v2.process((y + top) * vol * 1.5) * .95;
-        } else if (p.channel == 1) {
-            y = v1.process(tight.process(hpA.hp(x)) * 4.0); if (p.bright) y += brightHp.hp(y) * .8;
-            y = v2.process(y * .28 * std::pow(42.0, G), -.12); y = v3.process(y * 1.7, .1); y = voice.process(ts.process(y)) * 3.1;
-        } else {
-            y = v1.process(tight.process(hpA.hp(x)) * 5.5); if (p.bright) y += brightHp.hp(y) * .7;
-            y = v2.process(y * .55 * std::pow(48.0, G), -.1); y = v3.process(hpB.hp(y) * 3.0, .22); y = v4.process(y * 2.1, -.25);
-            y = voice.process(ts.process(y)) * 3.0;
+        const double G = g.next(), M = m.next(), H = h.next(); fade += (1 - fade) * (1 / (fs * .012));
+        double y = v[0].process(pre.process(tight.process(fat.process(x))) * a->in, a->bias[0]);
+        const double drv = a->gLo * std::pow(a->gHi / a->gLo, G); if (p.bright) y += brightHp.hp(y) * .55 * (1 - .6 * G);
+        for (int i = 1; i < a->stages; ++i) {
+            if (a->stackAt == i) y = voice.process(ts.process(y)) * a->stackGain;
+            y = v[(size_t) i].process(y * (i == 1 ? drv : a->sg[i]), a->bias[i]);
         }
-        // power section: push-pull tanh with supply sag and presence/resonance from the feedback loop
-        const double drive = .16 * std::pow(18.0, M); double u = res.process(pres.process(y)) * drive;
-        sagEnv += (std::abs(u) > sagEnv ? 1 / (fs * .012) : 1 / (fs * .16)) * (std::abs(u) - sagEnv);
-        const double rail = 1 / (1 + p.sag * .9 * std::min(sagEnv, 1.6)); heat = std::min(1.0, sagEnv);
-        u = std::tanh(u * 1.05 / rail * (.35 + .65 * rail)) * rail;
-        u = dcP.hp(u + .035 * u * u);
-        static const double trim[] = { .50, .20, .17 };
-        return lpOut.lp(u) * fade * trim[p.channel] / std::sqrt(.35 + drive);
+        if (a->stackAt >= a->stages) y = voice.process(ts.process(y)) * a->stackGain;
+        // Damping: when a note's attack is over, let the low band fall back a little so palm mutes stop dead.
+        const double lo = loSplit.lp(y), al = std::abs(x); fast += (al - fast) * (al > fast ? 1 / (fs * .002) : 1 / (fs * .035)); slow += (fast - slow) * (fast > slow ? 1 / (fs * .004) : 1 / (fs * .45));
+        const double ratio = clamp(1.25 * fast / (slow + 1e-6), .25, 1.0); y += lo * p.tight * (a->stages == 2 ? .5 : 1.0) * (ratio - 1);
+        // Push-pull power stage. Negative feedback makes the knee firm; presence and depth live in that loop.
+        const double drive = a->power * .55 * std::pow(9.0, M); double u = depth.process(pres.process(chug.process(y))) * drive;
+        sagEnv += (std::abs(u) > sagEnv ? 1 / (fs * .018) : 1 / (fs * .11)) * (std::abs(u) - sagEnv);
+        const double rail = 1 / (1 + p.sag * .55 * std::min(sagEnv, 1.5)); heat = std::min(1.0, sagEnv);
+        const double z = u / rail, xo = a->crossover * std::exp(-z * z * 90) * z; // slight class-AB notch
+        const double k = z - xo, s = k / std::pow(1 + std::pow(std::abs(k), 2.6), 1 / 2.6) * rail;
+        const double w = dcP.hp(s + .05 * s * s);
+        return lpOut.lp(harm.process(w, H * .55)) * fade * a->trim / std::sqrt(.35 + drive);
     }
 };
 
@@ -250,40 +281,55 @@ inline void fft(std::vector<std::complex<double>>& a, bool inv) {
 }
 
 // Speaker + microphone response -> minimum-phase impulse. pos 0 = dust cap, 1 = surround edge.
-struct CabSpec { int cab = 0, mic = 0; double pos = .5, dist = .15, room = .15; bool operator==(const CabSpec& o) const { return cab == o.cab && mic == o.mic && pos == o.pos && dist == o.dist && room == o.room; } };
-inline double cabMagDb(const CabSpec& s, double f) {
+struct MicSpec { bool on = true; int type = 0; double pos = .4, dist = .1, level = 0, pan = 0; bool flip = false; auto tie() const { return std::tie(on, type, pos, dist, level, pan, flip); } bool operator==(const MicSpec& o) const { return tie() == o.tie(); } };
+struct CabSpec { int cab = 0; double room = .15; MicSpec mic[2]; bool operator==(const CabSpec& o) const { return std::tie(cab, room, mic[0], mic[1]) == std::tie(o.cab, o.room, o.mic[0], o.mic[1]); } };
+inline double cabMagDb(int cab, const MicSpec& s, double f) {
     auto pk = [f](double fc, double oct, double g) { const double x = std::log2(f / fc) / oct; return g * std::exp(-x * x * 1.4); };
     auto hp = [f](double fc, double n) { return -10 * std::log10(1 + std::pow(fc / f, 2 * n)); };
     auto lp = [f](double fc, double n) { return -10 * std::log10(1 + std::pow(f / fc, 2 * n)); };
     double r = 0;
-    switch (s.cab) { // open 10s: airy, scooped / alnico: chime / greenback: woody mids / V30: forward upper mids
-        case 0: r = hp(82, 1.8) + lp(5600, 3.6) + pk(120, .5, 2) + pk(420, .8, -3.5) + pk(2500, .5, 3) + pk(3900, .3, 3) + pk(1100, .5, -1); break;
-        case 1: r = hp(85, 2) + lp(5300, 3.8) + pk(135, .5, 2.5) + pk(560, .6, -2) + pk(2100, .45, 3.5) + pk(3500, .3, 3.5) + pk(1300, .3, -1.5); break;
-        case 2: r = hp(78, 2.4) + lp(4700, 4.0) + pk(115, .45, 4) + pk(400, .7, -3) + pk(1500, .6, 3) + pk(2700, .4, 4.5) + pk(3900, .22, 2); break;
-        default: r = hp(75, 2.6) + lp(5000, 4.4) + pk(110, .45, 4.5) + pk(450, .8, -4.5) + pk(1900, .5, 3) + pk(2900, .4, 6) + pk(4200, .2, 3); break;
+    switch (cab) {
+        case 0: r = hp(84, 2.0) + lp(5600, 3.6) + pk(125, .5, 2) + pk(420, .8, -3) + pk(2500, .5, 3) + pk(3900, .3, 3) + pk(1100, .5, -1); break;            // open 4x10: airy
+        case 1: r = hp(88, 2.0) + lp(5300, 3.8) + pk(135, .5, 2) + pk(560, .6, -2) + pk(2100, .45, 3.5) + pk(3500, .3, 4) + pk(1300, .3, -1.5); break;       // alnico chime
+        case 2: r = hp(82, 2.6) + lp(4700, 4.0) + pk(115, .45, 3.5) + pk(400, .7, -3) + pk(1500, .6, 3) + pk(2700, .4, 4.5) + pk(3900, .22, 2); break;       // 25 W greens: woody mids
+        case 3: r = hp(70, 3.0) + lp(5000, 4.6) + pk(98, .4, 5) + pk(450, .8, -4.5) + pk(1900, .5, 3) + pk(2900, .4, 5.5) + pk(4200, .2, 3); break;           // oversized V30
+        case 4: r = hp(76, 2.2) + lp(5900, 3.4) + pk(105, .6, 3.5) + pk(350, .8, -1) + pk(1400, .7, 1.5) + pk(3100, .5, 3.5); break;                          // EV 12": big, even, hi-fi
+        case 5: r = hp(86, 1.8) + lp(5800, 3.6) + pk(120, .5, 2) + pk(480, .8, -3.5) + pk(2300, .4, 3) + pk(4100, .3, 4.5); break;                              // 2x12 twin: glass
+        case 6: r = hp(78, 2.6) + lp(5400, 4.2) + pk(110, .45, 4) + pk(520, .8, -5) + pk(1700, .5, 1.5) + pk(3600, .4, 5.5); break;                             // T75: scooped, crisp
+        default: r = hp(100, 1.8) + lp(4600, 3.2) + pk(150, .6, 3) + pk(750, .7, 1.5) + pk(1800, .5, 2.5) + pk(3000, .3, 2); break;                            // tweed: warm, midrangy
     }
     static const double modes[] = { 610, 830, 1180, 1640, 2230, 2980, 3420, 4350, 5200, 6400 }; // cone break-up ripple
-    for (int i = 0; i < 10; ++i) r += pk(modes[i] * (1 + .05 * s.cab), .07, ((i * 7 + s.cab * 3) % 5 - 2) * .9 * (.5 + s.pos));
-    r += -11 * (s.pos - .35) * (1 / (1 + std::pow(2400 / f, 2.2))); // beaming: the cone edge is darker
-    r += pk(3200, .5, 2.5 * (1 - s.pos)) + pk(240, .8, 2.2 * s.pos);
+    for (int i = 0; i < 10; ++i) r += pk(modes[i] * (1 + .045 * (cab % 5)), .07, ((i * 7 + cab * 3) % 5 - 2) * .9 * (.5 + s.pos));
+    r += -11 * (s.pos - .35) * (1 / (1 + std::pow(2400 / f, 2.2))) + pk(3200, .5, 2.5 * (1 - s.pos)) + pk(240, .8, 2.2 * s.pos); // beaming: the cone edge is darker
     const double prox = 1 - s.dist;
-    if (s.mic == 0) r += hp(110, .8) + pk(5200, .55, 2.8) + pk(190, .8, 3 * prox) + pk(420, .5, -1);
-    else if (s.mic == 1) r += pk(110, 1, 4.5 * prox) - 5 / (1 + std::pow(4200 / f, 2.4)) + pk(1300, .8, 1);
-    else r += pk(9000, .7, 4) + pk(130, 1, 2 * prox) + pk(3000, .8, -1);
+    switch (s.type) {
+        case 0: r += hp(110, .8) + pk(5200, .55, 2.8) + pk(190, .8, 2.5 * prox) + pk(420, .5, -1); break;
+        case 1: r += pk(110, 1, 4 * prox) - 5 / (1 + std::pow(4200 / f, 2.4)) + pk(1300, .8, 1); break;
+        case 2: r += pk(9000, .7, 4) + pk(130, 1, 2 * prox) + pk(3000, .8, -1); break;
+        case 3: r += hp(70, .8) + pk(130, .9, 3 * prox) + pk(420, .6, -2) + pk(4300, .6, 3.5) + pk(2200, .5, 1); break;
+        default: r += pk(8000, .8, 3) + pk(140, 1, 1.5 * prox) + pk(350, .8, -1) + pk(4500, .7, 1); break;
+    }
     return std::max(r - 1.5 * s.dist * std::min(1.0, 200 / f), -72.0);
 }
-inline std::vector<float> makeCab(const CabSpec& s, double fs) {
-    const size_t n = 16384; std::vector<std::complex<double>> c(n);
-    for (size_t i = 0; i <= n / 2; ++i) { const double v = cabMagDb(s, std::max(12.0, (double) i * fs / (double) n)) * std::log(10.0) / 20; c[i] = v; if (i && i < n / 2) c[n - i] = v; }
-    fft(c, true); for (size_t i = 1; i < n / 2; ++i) c[i] *= 2; for (size_t i = n / 2 + 1; i < n; ++i) c[i] = 0;
-    fft(c, false); for (auto& v : c) v = std::exp(v); fft(c, true);
-    const size_t len = (size_t) (fs * (.045 + .09 * s.room)); std::vector<float> h(len, 0.f);
-    const size_t core = std::min(len, (size_t) (fs * .042)); for (size_t i = 0; i < core; ++i) { const double w = i < core * 3 / 4 ? 1 : .5 + .5 * std::cos(pi * (double) (i - core * 3 / 4) / (double) (core / 4)); h[i] = (float) (c[i].real() * w); }
-    // floor / wall reflections, then a short diffuse tail
+inline std::vector<float> micImpulse(const CabSpec& c, const MicSpec& s, double fs, double delay) { // delay in samples, fractional
+    const size_t n = 16384; std::vector<std::complex<double>> z(n);
+    for (size_t i = 0; i <= n / 2; ++i) { const double v = cabMagDb(c.cab, s, std::max(12.0, (double) i * fs / (double) n)) * std::log(10.0) / 20; z[i] = v; if (i && i < n / 2) z[n - i] = v; }
+    fft(z, true); for (size_t i = 1; i < n / 2; ++i) z[i] *= 2; for (size_t i = n / 2 + 1; i < n; ++i) z[i] = 0;
+    fft(z, false); for (size_t i = 0; i < n; ++i) { const double w = 2 * pi * (double) (i <= n / 2 ? (double) i : (double) i - (double) n) / (double) n; z[i] = std::exp(z[i]) * (i == n / 2 ? std::complex<double>(1) : std::polar(1.0, -w * delay)); } fft(z, true);
+    const size_t len = (size_t) (fs * (.045 + .09 * c.room)); std::vector<float> h(len, 0.f);
+    const size_t core = std::min(len, (size_t) (fs * .040)); for (size_t i = 0; i < core; ++i) { const double w = i < core * 3 / 4 ? 1 : .5 + .5 * std::cos(pi * (double) (i - core * 3 / 4) / (double) (core / 4)); h[i] = (float) (z[i].real() * w); }
     const std::vector<float> dry(h.begin(), h.begin() + (long) core); const double refl[][2] = { { 3.1, .30 }, { 5.7, -.22 }, { 8.9, .20 }, { 13.3, .15 }, { 19.7, -.12 }, { 27.1, .09 } };
-    const double amt = s.room * .9 + s.dist * .35;
-    for (auto& q : refl) { const size_t d = (size_t) (q[0] * .001 * (1 + s.dist) * fs); double z = 0; for (size_t i = 0; i < core && i + d < len; ++i) { z += .35 * (dry[i] - z); h[i + d] += (float) (z * q[1] * amt); } }
-    unsigned rng = 77; double z = 0; for (size_t i = (size_t) (fs * .012); i < len; ++i) { rng = rng * 1664525u + 1013904223u; const double w = (double) rng / 4294967296.0 * 2 - 1; z += .22 * (w - z); h[i] += (float) (z * .05 * s.room * std::exp(-(double) i / (fs * .032)) * std::min(1.0, ((double) (len - i)) / (fs * .01))); }
-    double e = 0; for (size_t i = 0; i < core; ++i) e += dry[i] * dry[i]; const float k = (float) (.9 / std::sqrt(e)); for (auto& v : h) v *= k; return h;
+    const double amt = c.room * .9 + s.dist * .35;
+    for (auto& q : refl) { const size_t d = (size_t) (q[0] * .001 * (1 + s.dist) * fs); double y = 0; for (size_t i = 0; i < core && i + d < len; ++i) { y += .35 * (dry[i] - y); h[i + d] += (float) (y * q[1] * amt); } }
+    unsigned rng = 77u + (unsigned) s.type * 131u; double y = 0; for (size_t i = (size_t) (fs * .012); i < len; ++i) { rng = rng * 1664525u + 1013904223u; const double w = (double) rng / 4294967296.0 * 2 - 1; y += .22 * (w - y); h[i] += (float) (y * .05 * c.room * std::exp(-(double) i / (fs * .032)) * std::min(1.0, ((double) (len - i)) / (fs * .01))); }
+    double e = 0; for (auto v : dry) e += v * v; const float k = (float) (.9 / std::sqrt(e)); for (auto& v : h) v *= k; return h;
+}
+// Both microphones folded into one stereo impulse: level, pan, polarity and time of flight included.
+inline std::array<std::vector<float>, 2> makeCab(const CabSpec& c, double fs) {
+    std::array<std::vector<float>, 2> o; const double air = .29 / 343 * fs, base = std::min(c.mic[0].on ? c.mic[0].dist : 9, c.mic[1].on ? c.mic[1].dist : 9); const bool both = c.mic[0].on && c.mic[1].on;
+    for (auto& s : c.mic) if (s.on) { auto h = micImpulse(c, s, fs, (s.dist - base) * air); if (o[0].empty()) for (auto& v : o) v.assign(h.size(), 0.f);
+        const double g = dB(s.level) * (both ? .56 : 1) * (s.flip ? -1 : 1), gl = g * std::min(1.0, 1 - s.pan), gr = g * std::min(1.0, 1 + s.pan); for (size_t i = 0; i < h.size(); ++i) { o[0][i] += (float) (h[i] * gl); o[1][i] += (float) (h[i] * gr); } }
+    if (o[0].empty()) for (auto& v : o) v.assign(64, 0.f); // both microphones off = silence
+    return o;
 }
 } // namespace dsp

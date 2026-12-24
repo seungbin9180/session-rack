@@ -1,62 +1,60 @@
-"""Single source of truth for the front panel. Emits layout.json (art) and ../Source/Layout.h (C++)."""
+"""Single source of truth for every page. Emits layout.json (art) and ../Source/Layout.h (C++). Canvas 1400x880, 1px = .01 Blender units."""
 import json, os
-W,H=1400,1030
-U=120
-units=[ # id, y, height, title, sub, style
- ("front",62,120,"FRONT END","COMP · BOOST · DRIVE · GATE","graphite"),
- ("pre",182,240,"Session Tube","THREE CHANNEL TUBE PREAMPLIFIER","gold"),
- ("cab",422,240,"CABINET ROOM","MICROPHONE & IMPULSE LOADER","black"),
- ("dim",662,120,"SPACE CHORUS","STEREO DIMENSION PROCESSOR","silver"),
- ("dly",782,120,"DUAL DELAY 3000","STEREO DIGITAL DELAY","black2"),
- ("rev",902,120,"STUDIO VERB","PLATE · HALL · ROOM","blue"),
+W,H=1400,880
+KX=[392+i*116 for i in range(6)]
+AK=[("gain","GAIN"),("bass","BASS"),("mid","MIDDLE"),("treble","TREBLE"),("presence","PRESENCE"),("master","MASTER")]
+# name, reference, character, knob strip, knob row y, tint
+amps=[
+ ("Blackline 65","Fender Twin / Super Reverb style","Glassy, scooped clean","A",308,"9fc4e8"),
+ ("Class A 30","Vox AC30 Top Boost style","Chiming edge of breakup","D",308,"e0a070"),
+ ("Brit 59","Marshall Plexi Super Lead style","Open, dynamic crunch","B",514,"e08a7a"),
+ ("Brit 800","Marshall JCM800 style","Barking mid-forward rock","B",514,"e2bd6a"),
+ ("Santa Cruz OD","Dumble Overdrive Special style","Smooth, vocal overdrive","A",514,"d8b48a"),
+ ("Mark Lead","Mesa/Boogie Mark IIC+ style","Tight, liquid lead","D",308,"dc9a58"),
+ ("Rectify 100","Mesa/Boogie Dual Rectifier style","Huge, saturated high gain","D",514,"b4c0cc"),
+ ("Block 51","Peavey 5150 style","Fast, aggressive high gain","A",514,"9aa4b4"),
 ]
+# name, reference, speakers [(x,y)...] in canvas px, outer radius, box (w,h)
+C=(700,432)
+def grid(dx,dy):return[(C[0]-dx,C[1]-dy),(C[0]+dx,C[1]-dy),(C[0]-dx,C[1]+dy),(C[0]+dx,C[1]+dy)]
+cabs=[
+ ("US 4x10 Open","Fender Super Reverb style",grid(118,118),103,(530,510)),
+ ("UK 2x12 Blue","Vox AC30 Alnico Blue style",[(548,432),(852,432)],136,(650,400)),
+ ("UK 4x12 Green","Marshall 1960 Greenback style",grid(125,124),113,(556,520)),
+ ("US 4x12 V30","Mesa Rectifier V30 style",grid(130,124),114,(600,520)),
+ ("Boutique 1x12","Dumble / EVM12L style",[(700,432)],172,(500,440)),
+ ("US 2x12 Twin","Fender Twin Reverb style",[(548,432),(852,432)],136,(650,400)),
+ ("UK 4x12 T75","Marshall 1960A T-75 style",grid(125,124),113,(556,520)),
+ ("Tweed 1x12","Fender Tweed Deluxe style",[(700,432)],172,(500,440)),
+]
+units=[("dim",155,240,"SPACE CHORUS","STEREO DIMENSION PROCESSOR","silver"),("dly",395,240,"DUAL DELAY 3000","STEREO DIGITAL DELAY","black2"),("rev",635,240,"STUDIO VERB","PLATE  HALL  ROOM","blue")]
 Y={u[0]:u[1] for u in units}
-knobs=[];buttons=[];windows=[];lines=[]
-def K(u,id,x,dy,label,d=54): knobs.append(dict(unit=u,id=id,x=x,y=Y[u]+dy,label=label,d=d))
-def B(u,id,x,dy,label,color="amber",value=-1,side="below"): buttons.append(dict(unit=u,id=id,x=x,y=Y[u]+dy,label=label,color=color,value=value,side=side))
-def Wn(u,id,x,dy,w,h): windows.append(dict(unit=u,id=id,x=x,y=Y[u]+dy,w=w,h=h))
-c=58
-B("front","compOn",145,c,"COMP","amber")
-K("front","compSustain",232,c,"SUSTAIN");K("front","compAttack",322,c,"ATTACK");K("front","compLevel",412,c,"LEVEL")
-lines.append(("front",472))
-B("front","boostOn",522,c,"BOOST","amber");K("front","boostGain",608,c,"GAIN")
-lines.append(("front",666))
-B("front","drvOn",716,c,"DRIVE","green");K("front","drvDrive",802,c,"DRIVE");K("front","drvTone",892,c,"SPECTRUM");K("front","drvLevel",982,c,"LEVEL")
-lines.append(("front",1042))
-B("front","gateOn",1090,c,"GATE","red");K("front","gateThr",1174,c,"THRESHOLD")
-Wn("front","grMeter",1240,22,34,76)
-
-Wn("pre","tubes",112,34,300,172)
-for i,n in enumerate(["CLEAN","CRUNCH","LEAD"]): B("pre","channel",462,66+i*54,n,["green","amber","red"][i],i,"right")
-for i,(id,n) in enumerate([("gain","GAIN"),("bass","BASS"),("mid","MIDDLE"),("treble","TREBLE"),("presence","PRESENCE"),("master","MASTER")]):
-    K("pre",id,622+i*108,136,n,80)
-B("pre","bright",1256,84,"BRIGHT","amber");B("pre","fat",1256,160,"FAT","amber")
-
-Wn("cab","cabView",112,24,440,192)
-for i,n in enumerate(["4x10 US OPEN","2x12 UK BLUE","4x12 UK GREEN","4x12 V-THIRTY"]): B("cab","cabType",606,48+i*46,n,"amber",i,"right")
-for i,n in enumerate(["DYNAMIC 57","RIBBON 121","CONDENSER 87"]): B("cab","micType",766,48+i*46,n,"green",i,"right")
-B("cab","cabOn",766,186,"CAB ON","red",-1,"right")
-for i,(id,n) in enumerate([("micPos","POSITION"),("micDist","DISTANCE"),("cabRoom","ROOM")]): K("cab",id,945+i*98,58,n)
-for i,(id,n) in enumerate([("loCut","LOW CUT"),("hiCut","HIGH CUT"),("sag","POWER SAG")]): K("cab",id,945+i*98,166,n)
-B("cab","loadIR",1252,64,"LOAD IR","blue");B("cab","userIR",1252,166,"USER IR","blue")
-
-B("dim","choOn",145,c,"CHORUS","amber")
-for i in range(4): B("dim","choMode",232+i*58,c,str(i+1),"amber",i)
-K("dim","choRate",506,c,"RATE");K("dim","choDepth",596,c,"DEPTH");K("dim","choMix",686,c,"MIX")
-Wn("dim","scope",756,20,520,80)
-B("dly","dlyOn",145,c,"DELAY","blue")
-Wn("dly","dlyLcd",200,20,326,80)
-B("dly","dlySync",576,c,"SYNC","amber");B("dly","dlyTap",634,c,"TAP","amber")
-for i,(id,n) in enumerate([("dlyTimeL","TIME L"),("dlyTimeR","TIME R"),("dlyFb","FEEDBACK"),("dlyMod","MOD"),("dlyTone","TONE"),("dlyMix","MIX")]): K("dly",id,718+i*102,c,n)
-B("rev","revOn",145,c,"REVERB","blue")
-for i,n in enumerate(["PLATE","HALL","ROOM"]): B("rev","revType",232+i*58,c,n,"blue",i)
-for i,(id,n) in enumerate([("revPre","PRE DLY"),("revDecay","DECAY"),("revLow","LOW CUT"),("revTone","TONE"),("revMix","MIX")]): K("rev",id,462+i*92,c,n)
-Wn("rev","revView",896,20,380,80)
-
+knobs=[];buttons=[];windows=[]
+def K(p,id,x,y,l,d,s="A"):knobs.append(dict(page=p,id=id,x=x,y=y,label=l,d=d,strip=s))
+def B(p,id,x,y,l,c="amber",v=-1):buttons.append(dict(page=p,id=id,x=x,y=y,label=l,color=c,value=v))
+for i,(id,l) in enumerate(AK):K("amp",id,KX[i],514,l,62)
+pedals=[("comp",370,"Sustainer","COMPRESSOR","compOn"),("boost",700,"Clean Boost","BOOSTER","boostOn"),("drive",1030,"Session Drive","OVERDRIVE","drvOn")]
+for i,(id,l) in enumerate([("compSustain","SUSTAIN"),("compAttack","ATTACK"),("compLevel","LEVEL")]):K("pedal",id,284+i*86,382,l,58)
+K("pedal","boostGain",700,392,"GAIN",92,"B")
+for i,(id,l) in enumerate([("drvDrive","DRIVE"),("drvTone","SPECTRUM"),("drvLevel","LEVEL")]):K("pedal",id,944+i*86,382,l,58)
+B("rack","choOn",625,Y["dim"]+88,"CHORUS","amber")
+for i in range(4):B("rack","choMode",625+i*66,Y["dim"]+166,str(i+1),"amber",i)
+for i,(id,l) in enumerate([("choRate","RATE"),("choDepth","DEPTH"),("choMix","MIX")]):K("rack",id,975+i*132,Y["dim"]+122,l,80)
+B("rack","dlyOn",625,Y["dly"]+88,"DELAY","blue");B("rack","dlySync",625,Y["dly"]+166,"SYNC");B("rack","dlyTap",691,Y["dly"]+166,"TAP")
+for i,(id,l) in enumerate([("dlyTimeL","TIME L"),("dlyTimeR","TIME R"),("dlyFb","FEEDBACK"),("dlyMod","MOD"),("dlyTone","TONE"),("dlyMix","MIX")]):K("rack",id,782+i*98,Y["dly"]+124,l,62)
+B("rack","revOn",625,Y["rev"]+88,"REVERB","blue")
+for i,n in enumerate(["PLATE","HALL","ROOM"]):B("rack","revType",625+i*66,Y["rev"]+166,n,"blue",i)
+for i,(id,l) in enumerate([("revPre","PRE DLY"),("revDecay","DECAY"),("revLow","LOW CUT"),("revTone","TONE"),("revMix","MIX")]):K("rack",id,858+i*102,Y["rev"]+124,l,64)
+for u,w in(("dim","scope"),("dly","dlyLcd"),("rev","revView")):windows.append(dict(page="rack",id=w,x=112,y=Y[u]+36,w=440,h=168,unit=u))
+scenes=dict(amp=(0,150,1400,500),cab=(360,152,680,560),pedal=(0,150,1400,730),rack=(0,150,1400,730))
 if __name__=="__main__":
     here=os.path.dirname(os.path.abspath(__file__))
-    json.dump(dict(W=W,H=H,units=units,knobs=knobs,buttons=buttons,windows=windows,lines=lines),open(here+"/layout.json","w"),ensure_ascii=False,indent=1)
+    json.dump(dict(W=W,H=H,amps=amps,cabs=cabs,units=units,knobs=knobs,buttons=buttons,windows=windows,pedals=pedals,scenes=scenes,KX=KX,AK=AK),open(here+"/layout.json","w"),indent=1)
+    q=lambda s:'"'+s+'"'
     o=["// Generated by Art/layout.py - do not edit","#pragma once","namespace layout {",f"constexpr int W = {W}, H = {H};",
-    "struct Knob { const char* id; const char* label; int x, y, d; };","struct Button { const char* id; const char* label; int x, y, value; const char* color; };","struct Window { const char* id; int x, y, w, h; };",
-    "inline const Knob knobs[] = {"]+[f'  {{"{k["id"]}","{k["label"]}",{k["x"]},{k["y"]},{k["d"]}}},' for k in knobs]+["};","inline const Button buttons[] = {"]+[f'  {{"{b["id"]}","{b["label"]}",{b["x"]},{b["y"]},{b["value"]},"{b["color"]}"}},' for b in buttons]+["};","inline const Window windows[] = {"]+[f'  {{"{w["id"]}",{w["x"]},{w["y"]},{w["w"]},{w["h"]}}},' for w in windows]+["};","}"]
+     "struct Amp { const char *name, *ref, *desc; char strip; int knobY; unsigned tint; };","struct Cab { const char *name, *ref; int ax, ay, bx, by, r; };",
+     "struct Knob { const char *page, *id, *label; int x, y, d; char strip; };","struct Button { const char *page, *id, *label; int x, y, value; const char* color; };","struct Window { const char* id; int x, y, w, h; };","struct Pedal { const char* id; int x; const char* name; };",
+     "inline const Amp amps[] = {"]+[f"  {{{q(a[0])},{q(a[1])},{q(a[2])},'{a[3]}',{a[4]},0xff{a[5]}}}," for a in amps]+["};","inline const Cab cabs[] = {"]+[f"  {{{q(c[0])},{q(c[1])},{c[2][0][0]},{c[2][0][1]},{c[2][min(1,len(c[2])-1)][0]},{c[2][min(1,len(c[2])-1)][1]},{c[3]}}}," for c in cabs]+["};",
+     "inline const Knob knobs[] = {"]+[f"  {{{q(k['page'])},{q(k['id'])},{q(k['label'])},{k['x']},{k['y']},{k['d']},'{k['strip']}'}}," for k in knobs]+["};","inline const Button buttons[] = {"]+[f"  {{{q(b['page'])},{q(b['id'])},{q(b['label'])},{b['x']},{b['y']},{b['value']},{q(b['color'])}}}," for b in buttons]+["};",
+     "inline const Window windows[] = {"]+[f"  {{{q(w['id'])},{w['x']},{w['y']},{w['w']},{w['h']}}}," for w in windows]+["};","inline const Pedal pedals[] = {"]+[f"  {{{q(p[4])},{p[1]},{q(p[2])}}}," for p in pedals]+["};","}"]
     open(here+"/../Source/Layout.h","w").write("\n".join(o)+"\n")
