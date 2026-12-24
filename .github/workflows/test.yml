@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with: { path: new }
+        with: { path: new, ref: v2.2 }
       - uses: actions/checkout@v4
         with: { path: old, ref: perf-2.1 }
       - shell: bash
@@ -20,4 +20,3 @@ jobs:
         run: |
           P=build/RackTool_artefacts/Release/RackTool.exe
           for i in 1 2 3; do for d in old new; do echo "## $d"; $d/$P perf || true; done; done
-          for v in o s u p t n sp spu; do echo "## off $v"; RV=$v new/$P perf "RACK FX" || true; RV=$v new/$P perf EQ || true; done
